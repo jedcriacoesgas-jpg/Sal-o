@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://npmcdn.com/flatpickr/dist/l10n/pt.js"></script>
+
+  <?!= include('style-menu'); ?>
+  
+<style>
+  :root {
+    /* VARIÁVEIS INJETADAS PELO SERVIDOR */
+    --accent-color: <?= configInicial.cores.color_btn || '#2c3e50' ?>;
+    --sidebar-bg: <?= configInicial.cores.color_sidebar || '#2c3e50' ?>;
+    --sidebar-title-color: <?= configInicial.cores.color_side_titulo || '#ffffff' ?>;
+    --sidebar-text-color: <?= configInicial.cores.color_side_item || '#adb5bd' ?>;
+    --header-color: <?= configInicial.cores.color_btn || '#2c3e50' ?>;
+    --label-color: <?= configInicial.cores.color_label || '#212529' ?>;
+    --sidebar-active: <?= configInicial.cores.color_side_active || 'rgba(255,255,255,0.1)' ?>;
+
+    /* VARIÁVEIS DE ESTRUTURA */
+    --bg-body: #f8f9fa;
+    --bg-card: #ffffff;
+    --text-main: #212529;
+    --border-color: #dee2e6;
+    --sidebar-width: 260px;
+    --sidebar-collapsed-width: 70px;
+  }
+
+  [data-theme="dark"] {
+    --bg-body: #121212;
+    --bg-card: #1e1e1e;
+    --text-main: #f8f9fa;
+    --border-color: #383838;
+    --label-color: #f8f9fa;
+  }
+
+  /* 1. RESET RADICAL - Impede a faixa preta de "vazar" de trás */
+  html {
+    background-color: var(--bg-body) !important;
+    height: 100%;
+  }
+
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--bg-body) !important; 
+    color: var(--text-main);
+    min-height: 100vh !important;
+    width: 100% !important;
+    overflow-x: hidden !important; /* Mata o scroll lateral */
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 2. CONTAINER DO SISTEMA */
+  #conteudoPrincipal {
+    background-color: var(--bg-body) !important;
+    min-height: 100vh;
+    width: 100%;
+    flex: 1; /* Faz o container esticar até o fim */
+    display: none; /* Ativado via JS */
+  }
+
+  /* 3. CONTEÚDO DINÂMICO - Proteção contra elementos do 'main' */
+  #conteudo-dinamico {
+    padding-left: var(--sidebar-width);
+    padding-top: 10px;
+    padding-right: 20px;
+    padding-bottom: 40px;
+    
+    width: 100%;
+    min-height: 100vh;
+    transition: padding 0.3s ease;
+    box-sizing: border-box;
+    background-color: var(--bg-body) !important;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Impede que as rows do Bootstrap empurrem a largura e criem scroll lateral */
+  .row {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    --bs-gutter-x: 0; 
+  }
+
+  /* 4. BLINDAGEM CONTRA O ARQUIVO MAIN */
+  /* Se o main.html contiver scripts ou divs vazias, isso garante que não ocupem espaço visual */
+  main#conteudo-dinamico > script, 
+  main#conteudo-dinamico > style {
+    display: none !important;
+  }
+
+  /* 5. SIDEBAR COLLAPSED */
+  #sidebar.collapsed ~ #conteudo-dinamico {
+    padding-left: var(--sidebar-collapsed-width);
+  }
+
+  @media (max-width: 992px) {
+    #conteudo-dinamico {
+      padding-left: 0 !important;
+      padding-right: 15px;
+    }
+  }
+
+  /* 6. TELAS DO SISTEMA */
+  .tela-sistema {
+    display: none;
+    width: 100%;
+    background-color: var(--bg-body) !important;
+    min-height: auto;
+  }
+
+  .tela-sistema.ativa {
+    display: block !important;
+  }
+
+  /* 7. TELA DE LOGIN */
+  #telaLogin {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background-color: var(--bg-body);
+    overflow-y: auto;
+  }
+
+  /* 8. CORREÇÃO DE MODAL */
+  body.modal-open {
+    padding-right: 0 !important;
+    overflow: hidden !important;
+  }
+  
+  .nav-link.active {
+    background-color: var(--sidebar-active) !important; 
+    color: #ffffff !important;
+    border-left: 4px solid var(--accent-color) !important;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+  <!-- SISTEMA GLOBAL SEMPRE FIXO -->
+  <?!= include('mensagemglobal'); ?>
+
+  <!-- LOGIN -->
+  <div id="telaLogin">
+    <?!= include('login'); ?>
+  </div>
+
+  <!-- SISTEMA -->
+  <div id="conteudoPrincipal">
+    <!-- MENU LATERAL -->
+    <?!= include('front-menu'); ?>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+    <main id="conteudo-dinamico">
+
+      <section id="tela-Dashboard" class="tela-sistema">
+        <?!= include('style-dashboard'); ?>
+        <?!= include('front-dashboard'); ?>
+        <?!= include('dashboard'); ?>
+      </section>
+
+      <section id="tela-Usuarios" class="tela-sistema">
+        <?!= include('style-usuarios'); ?>
+        <?!= include('front-usuarios'); ?>
+        <?!= include('usuarios'); ?>
+      </section>
+
+      <section id="tela-agendamentos" class="tela-sistema">
+        <?!= include('style-agendamentos'); ?>
+        <?!= include('front-agendamentos'); ?>
+        <?!= include('agendamentos'); ?>
+      </section>
+
+      <section id="tela-Clientes" class="tela-sistema">
+        <?!= include('style-clientes'); ?>
+        <?!= include('front-clientes'); ?>
+        <?!= include('clientes'); ?>
+      </section>
+
+      <section id="tela-Financeiro" class="tela-sistema">
+        <?!= include('style-financeiro'); ?>
+        <?!= include('front-financeiro'); ?>
+        <?!= include('financeiro'); ?>
+      </section>
+
+      <section id="tela-Configuracoes" class="tela-sistema">
+        <?!= include('style-config'); ?>
+        <?!= include('front-config'); ?>
+        <?!= include('config'); ?>
+      </section>
+
+      <section id="tela-profissionais" class="tela-sistema">
+        <?!= include('style-profissionais'); ?>
+        <?!= include('front-profissionais'); ?>
+        <?!= include('profissionais'); ?>
+      </section>
+
+      <section id="tela-categorias" class="tela-sistema">
+        <?!= include('style-categorias'); ?>
+        <?!= include('front-categorias'); ?>
+        <?!= include('categorias'); ?>
+      </section>
+
+      <section id="tela-servicos" class="tela-sistema">
+        <?!= include('style-servicos'); ?>
+        <?!= include('front-servicos'); ?>
+        <?!= include('servicos'); ?>
+      </section>
+
+      <section id="tela-produtos" class="tela-sistema">
+        <?!= include('style-produtos'); ?>
+        <?!= include('front-produtos'); ?>
+        <?!= include('produtos'); ?>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- BOOTSTRAP -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- MENU JS -->
+
+  <?!= include('main'); ?>
+  <?!= include('menu'); ?>
+  
+
+  <script>
+
+    /* ============================================================
+       INJEÇÃO DE DADOS GLOBAIS (ESSENCIAL PARA CONFIGURAÇÕES)
+    ============================================================ */
+    window.DADOS_GLOBAIS_CONFIG = <?!= JSON.stringify(configInicial) ?>;
+
+    /* =========================
+       TEMA GLOBAL
+    ========================= */
+    (function() {
+      const tema = localStorage.getItem('temaGlobal');
+      const cor = localStorage.getItem('corGlobal');
+
+      if (tema === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+
+      if (cor) {
+        document.documentElement.style.setProperty('--header-color', cor);
+      }
+    })();
+
+/* =========================
+    AUTENTICAÇÃO (AJUSTADO)
+========================= */
+function verificarAutenticacao() {
+  const user = localStorage.getItem('usuarioLogado');
+  const login = document.getElementById('telaLogin');
+  const sistema = document.getElementById('conteudoPrincipal');
+
+  if (!user) {
+    sistema.style.display = 'none';
+    login.style.display = 'block';
+    const formLogin = login.querySelector("form");
+    if (formLogin) formLogin.reset();
+  } else {
+    login.style.display = 'none';
+    sistema.style.display = 'block';
+
+    // 1. Resetar visibilidade de itens (Permissões)
+    document.querySelectorAll('[data-nivel]').forEach(item => {
+      item.style.display = ""; 
+    });
+
+    // 2. 🔥 NOVO: Carregar Personalização (Cores e Nome da Empresa)
+    google.script.run.withSuccessHandler(function(config) {
+      if (config) {
+        const logoSpan = document.querySelector('.brand-logo span');
+        if (logoSpan && config.nomeEmpresa) {
+          // REMOVIDO o .toUpperCase() para respeitar a escrita original
+          logoSpan.innerText = config.nomeEmpresa; 
+        }
+
+        // Aplica as cores no CSS (Variáveis Root)
+        if (config.cores) {
+          const root = document.documentElement;
+          if (config.cores.color_sidebar) root.style.setProperty('--sidebar-bg', config.cores.color_sidebar);
+          if (config.cores.color_btn) root.style.setProperty('--accent-color', config.cores.color_btn);
+          // Você pode adicionar outras variáveis aqui conforme seu style-menu.html
+        }
+      }
+    }).buscarConfiguracoesServidor();
+
+    // 3. Inicializar o Menu
+    if (typeof inicializarMenu === 'function') {
+      inicializarMenu();
+    }
+
+    setTimeout(() => {
+      trocarTela('Dashboard');
+    }, 100);
+  }
+}
+
+/* ============================================================
+   TROCAR TELA (ATUALIZADO COM RELATÓRIOS)
+============================================================ */
+function trocarTela(nome) {
+  console.log("Sistema: Trocando para tela:", nome);
+  
+  // 1. Oculta todas as telas do sistema
+  document.querySelectorAll('.tela-sistema').forEach(sec => {
+    sec.classList.remove('ativa');
+    sec.style.display = 'none';
+  });
+
+  // 2. Localiza e exibe a tela de destino
+  const alvo = document.getElementById('tela-' + nome);
+
+  if (alvo) {
+    alvo.classList.add('ativa');
+    alvo.style.display = 'block';
+
+    /* --- LÓGICA DE AUTO-DETECÇÃO (Para tabelas padrão) --- */
+    const nomeFormatado = nome.charAt(0).toUpperCase() + nome.slice(1);
+    const idTabelaPadrao = 'corpoTabela' + nomeFormatado;
+    const corpo = document.getElementById(idTabelaPadrao);
+
+    if (corpo && (corpo.innerHTML.trim() === "" || corpo.innerHTML.includes('spinner-border'))) {
+       const fnCarga = 'carregar' + nomeFormatado;
+       if (typeof window[fnCarga] === 'function') {
+         window[fnCarga]();
+       }
+    }
+
+    // --- REFORÇO ESPECÍFICO PARA DASHBOARD ---
+    if (nome.toLowerCase() === 'dashboard') {
+      if (typeof inicializarDashboard === 'function') {
+        inicializarDashboard();
+      } else if (typeof carregarDashboard === 'function') {
+        carregarDashboard();
+      }
+    }
+
+    // --- AJUSTE ESPECÍFICO PARA AGENDAMENTOS ---
+    if (nome === 'agendamentos') {
+      setTimeout(() => {
+        const inputData = document.getElementById('age_data');
+        if (inputData) {
+          if (!inputData.value) {
+            const hoje = new Date();
+            const offset = hoje.getTimezoneOffset();
+            const dataLocal = new Date(hoje.getTime() - (offset * 60 * 1000));
+            inputData.value = dataLocal.toISOString().split('T')[0];
+          }
+          if (typeof carregarFiltroProfissionais === 'function') {
+            carregarFiltroProfissionais(inputData.value);
+          }
+        }
+      }, 100);
+    }
+
+    // --- AJUSTE ESPECÍFICO PARA FINANCEIRO ---
+    if (nome.toLowerCase() === 'financeiro') {
+      if (typeof inicializarTelaFinanceiro === 'function') {
+        inicializarTelaFinanceiro(); 
+      } else if (typeof carregarFinanceiro === 'function') {
+        carregarFinanceiro();
+      }
+    }
+
+    // --- NOVO: AJUSTE ESPECÍFICO PARA RELATÓRIOS ---
+    if (nome.toLowerCase() === 'relatorios') {
+      console.log("Sistema: Gerando Relatórios...");
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(lista) {
+            if (typeof gerarRelatorios === 'function') {
+               gerarRelatorios(lista || []);
+            }
+          })
+          .buscarAgendamentos(); 
+      }
+    }
+
+  } // <--- FIM DO IF(ALVO)
+
+  // 3. Gerencia o estado "active" (visual) no menu lateral
+  document.querySelectorAll('[data-page]').forEach(link => {
+    link.classList.toggle('active', link.getAttribute('data-page') === nome);
+  });
+
+  // 4. Fecha a sidebar automaticamente em dispositivos móveis
+  if (window.innerWidth <= 992) {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.classList.remove('active');
+  }
+}
+
+
+/* =========================
+   LOGOUT GLOBAL CORRIGIDO
+========================= */
+window.logout = function() {
+
+  if (typeof UI !== 'undefined') {
+    UI.confirmar(
+      "Tem a certeza que deseja sair do sistema?",
+      function() {
+        processarLogout();
+      }
+    );
+  }
+
+};
+
+function processarLogout() {
+
+  localStorage.removeItem('usuarioLogado');
+
+  document.getElementById("style-permissao-leitura")?.remove();
+  document.getElementById("style-permissao-operador")?.remove();
+
+  const sistema = document.getElementById('conteudoPrincipal');
+  const login = document.getElementById('telaLogin');
+
+  /* 🔥 RESET TOTAL DE MODAL BOOTSTRAP */
+  document.body.classList.remove("modal-open");
+  document.body.style.overflow = "";
+  document.body.style.paddingRight = "";
+  document.querySelectorAll(".modal-backdrop").forEach(e => e.remove());
+
+  /* 🔥 REMOVE QUALQUER BLOQUEIO DE CLIQUE */
+  login.style.pointerEvents = "auto";
+  login.style.zIndex = "9999";
+
+  /* 🔥 ESCONDE SISTEMA COMPLETAMENTE */
+  sistema.style.display = "none";
+  sistema.classList.remove("fade-out");
+
+  /* 🔥 MOSTRA LOGIN */
+  login.style.display = "block";
+
+  /* 🔥 LIMPA FORM */
+  const form = login.querySelector("form");
+  if (form) form.reset();
+
+  login.querySelectorAll("input").forEach(i => {
+    i.value = "";
+    i.disabled = false;
+    i.readOnly = false;
+  });
+
+  const btn = login.querySelector("button[type='submit']");
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = "Acessar Sistema";
+  }
+
+  /* 🔥 FORÇA FOCO */
+  setTimeout(() => {
+    const primeiroInput = login.querySelector("input");
+    if (primeiroInput) {
+      primeiroInput.focus();
+      primeiroInput.blur();
+      primeiroInput.focus();
+    }
+  }, 750);
+
+}
+
+    /* =========================================
+       INICIALIZAÇÃO ÚNICA COM STOP
+    ========================================= */
+window.onload = function() {
+
+  // Carrega preferências visuais
+  const cor = localStorage.getItem('corGlobal');
+  if (cor) {
+    document.documentElement.style.setProperty('--header-color', cor);
+  }
+  verificarAutenticacao();
+};
+
+  </script>
+
+</body>
+</html>

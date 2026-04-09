@@ -1,0 +1,104 @@
+<div class="container-servicos">
+  
+  <div class="header-secao-cli"> 
+    <div>
+      <h5 class="fw-bold mb-0 text-dark">Catálogo de Serviços</h5>
+      <p class="text-muted small mb-0">Gerencie preços e durações dos procedimentos</p>
+    </div>
+    
+    <div class="d-flex gap-2 align-items-center">
+      <div class="input-busca-cli-wrapper">
+        <i class="bi bi-search"></i>
+        <input type="text" id="buscaServ" class="input-busca-cli" placeholder="Procurar serviço..." onkeyup="filtrarServicos()">
+      </div>
+
+      <button class="btn btn-sm d-flex align-items-center gap-1 text-white shadow-sm"
+              style="background-color: var(--accent-color); border:none; height:42px; padding: 0 20px; font-weight: 600; border-radius: 10px;"
+              onclick="prepararNovoServico()">
+        <i class="bi bi-plus-lg"></i>
+        <span>Novo serviço</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card card-servicos border-0 shadow-sm" style="border-radius: 14px;">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="bg-light">
+          <tr>
+            <th class="ps-4">SERVIÇO</th>
+            <th>CATEGORIA</th>
+            <th>DURAÇÃO</th>
+            <th>PREÇO</th>
+            <th class="text-center pe-4">AÇÕES</th>
+          </tr>
+        </thead>
+        <tbody id="corpoTabelaServicos">
+          </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalServico" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 16px; border: none;">
+      <form id="formServico">
+        <div class="modal-header border-bottom-0 p-4">
+          <h6 class="modal-title fw-bold" id="tituloModalServ">Novo Serviço</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        
+        <div class="modal-body p-4 pt-0">
+          <input type="hidden" id="idServ">
+          
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted">NOME DO SERVIÇO</label>
+            <input type="text" id="serv_nome" class="form-control form-control-lg shadow-sm" 
+                   placeholder="Ex: Corte Degradê" required style="border-radius: 10px; font-size: 1rem;">
+          </div>
+
+          <div class="row">
+            <div class="col-md-12 mb-3">
+              <label class="form-label small fw-bold text-muted">CATEGORIA</label>
+              <select id="serv_categoria" class="form-select shadow-sm" required 
+                      style="border-radius: 10px; height: 48px;">
+                </select>
+            </div>
+            
+            <div class="col-md-6 mb-3">
+              <label class="form-label small fw-bold text-muted">DURAÇÃO (MINUTOS)</label>
+              <div class="input-group shadow-sm" style="border-radius: 10px; overflow: hidden;">
+                <span class="input-group-text bg-white border-end-0"><i class="bi bi-clock text-muted"></i></span>
+                <input type="number" id="serv_duracao" class="form-control border-start-0" 
+                       placeholder="Ex: 30" required style="height: 48px;">
+              </div>
+            </div>
+            
+            <div class="col-md-6 mb-3">
+              <label class="form-label small fw-bold text-muted">PREÇO (R$)</label>
+              <div class="input-group shadow-sm" style="border-radius: 10px; overflow: hidden;">
+                <span class="input-group-text bg-white border-end-0 text-muted fw-bold">R$</span>
+                <input type="text" 
+                      id="serv_preco" 
+                      class="form-control border-start-0" 
+                      placeholder="0,00" 
+                      onkeyup="mascaraMoeda(this)" 
+                      required 
+                      style="height: 48px;">
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="modal-footer border-top-0 p-3 bg-light" style="border-radius: 0 0 16px 16px;">
+          <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none fw-bold" data-bs-dismiss="modal">CANCELAR</button>
+          <button type="submit" id="btnSalvarServ" class="btn btn-primary px-4 shadow-sm" 
+                  style="background-color: var(--accent-color); border:none; font-weight: 600; height: 42px; border-radius: 10px;">
+            SALVAR SERVIÇO
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,466 @@
+<style>agenda
+/* =========================================
+   SISTEMA GENDO — TIMELINE DESIGN SYSTEM
+========================================= */
+
+:root {
+  --status-agendado: #2563eb;  /* Azul Royal Gendo */
+  --status-concluido: #10b981; /* Verde Sucesso */
+  --status-cancelado: #ef4444; /* Vermelho */
+  --status-faltou: #f59e0b;    /* Laranja */
+  --bg-main: #f1f5f9;
+  --timeline-line: #edf2f7;
+  --hour-height: 60px;         /* 1 minuto = 1px de altura */
+}
+
+/* CONTAINER PRINCIPAL */
+.container-agendamentos {
+  margin-top: -25px; /* Sobe exatamente o valor do padding do pai */
+  padding: 1rem;
+  background: var(--bg-main);
+  min-height: 100vh;
+  font-family: 'Inter', sans-serif;
+}
+
+/* HEADER SUPERIOR */
+.header-secao-age {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+}
+
+/* =========================================
+   ESTRUTURA DA BARRA LATERAL (AJUSTE SLIM)
+========================================= */
+
+/* Forçando a coluna da lateral a ser mais estreita */
+.col-md-2 {
+  max-width: 210px !important; /* Redução para visual Slim */
+  transition: all 0.3s ease;
+}
+
+/* Fazendo a coluna da Timeline ocupar o resto do espaço */
+.col-md-10 {
+  flex: 1 !important;
+  max-width: none !important;
+}
+
+/* =========================================
+   ESTRUTURA DA TIMELINE (O CORPO DO GENDO)
+========================================= */
+
+.gendo-grid-wrapper {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  overflow-x: auto; 
+  position: relative;
+  display: flex;
+}
+
+.gendo-time-column {
+  width: 60px; /* Reduzido de 70px */
+  flex-shrink: 0;
+  border-right: 1px solid var(--timeline-line);
+  background: #fdfdfd;
+  z-index: 5;
+}
+
+.gendo-time-column .spacer {
+  height: 50px;
+  border-bottom: 2px solid var(--timeline-line);
+}
+
+.time-marker {
+  height: var(--hour-height);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 5px;
+  font-size: 0.65rem; /* Fonte levemente menor */
+  font-weight: 700;
+  color: #94a3b8;
+  border-bottom: 1px solid var(--timeline-line);
+}
+
+.gendo-prof-column {
+  min-width: 180px; /* Reduzido de 200px para caber mais colunas */
+  flex: 1;
+  border-right: 1px solid var(--timeline-line);
+  position: relative;
+}
+
+.prof-header {
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.75rem; /* Ajuste para colunas menores */
+  color: #475569;
+  border-bottom: 2px solid var(--timeline-line);
+  background: white;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 0 5px;
+}
+
+.slots-container {
+  position: relative;
+  background-color: transparent; 
+  background-image: 
+    linear-gradient(#cbd5e1 1px, transparent 1px), 
+    linear-gradient(#e2e8f0 1px, transparent 1px); 
+  background-size: 100% 60px, 100% 30px;
+  background-position: top;
+  /* Garante que o fundo apareça mesmo sem cards */
+  min-height: calc(13 * var(--hour-height)); 
+}
+
+/* =========================================
+   CARDS DE AGENDAMENTO
+========================================= */
+
+.card-gendo {
+  position: absolute;
+  left: 4px; /* Mais colado na borda */
+  right: 4px;
+  border-radius: 6px;
+  padding: 4px 8px; /* Mais compacto */
+  border-left: 4px solid transparent;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  overflow: hidden;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-gendo:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  z-index: 100;
+}
+
+.status-agendado { background-color: #e3f2fd !important; border-left: 5px solid #2196f3 !important; color: #1976d2; }
+.status-concluido { 
+  background-color: #f8fafc !important; 
+  border-left: 5px solid #10b981 !important; 
+  color: #64748b !important; 
+  opacity: 0.8; 
+}
+.status-faltou { background-color: #fff1f2 !important; border-left: 5px solid #f43f5e !important; color: #be123c; }
+.status-ematendimento { background-color: #fffbeb !important; border-left: 5px solid #f59e0b !important; color: #b45309; }
+
+.gendo-time-label { font-size: 0.6rem; font-weight: 800; margin-bottom: 2px; opacity: 0.8; }
+.gendo-client-name { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; line-height: 1.1; margin-bottom: 2px; }
+.gendo-service-name { font-size: 0.68rem; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* =========================================
+   FILTROS E SIDEBAR COMPACTA (AJUSTE SLIM)
+========================================= */
+
+#listaFiltroProfissionais .btn {
+  padding: 8px 10px; /* Reduzido de 10px 15px */
+  font-size: 0.8rem;
+}
+
+#listaFiltroProfissionais .nome-prof {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+
+.avatar-sidebar {
+  width: 28px; /* Reduzido de 35px */
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* =========================================
+   AJUSTE DE LARGURA E CABEÇALHO DO CALENDÁRIO
+   ========================================= */
+
+#calendarioInline {
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+/* Container principal travado em 182px */
+.flatpickr-calendar.inline {
+  width: 182px !important; 
+  min-width: 182px !important;
+  max-width: 182px !important;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* --- NOVO: AJUSTE PROPORCIONAL DO MÊS E ANO --- */
+.flatpickr-months {
+  height: 28px !important; /* Altura reduzida para o topo */
+}
+
+.flatpickr-current-month {
+  font-size: 0.75rem !important; /* Fonte pequena para o mês */
+  font-weight: 700 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+}
+
+/* Reduz o seletor do mês e o campo do ano */
+.flatpickr-monthDropdown-months, 
+.numInputWrapper input.cur-year {
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+}
+
+.numInputWrapper {
+  width: 40px !important; /* Encurta o espaço do ano */
+}
+
+/* Setas de navegação proporcionais */
+.flatpickr-prev-month, .flatpickr-next-month {
+  height: 28px !important;
+  padding: 2px 8px !important;
+  display: flex !important;
+  align-items: center;
+}
+
+.flatpickr-prev-month svg, .flatpickr-next-month svg {
+  width: 8px !important; /* Setas mini */
+}
+/* ------------------------------------------- */
+
+/* REGRAS PARA O CABEÇALHO DOS DIAS (D S T Q Q S S) */
+.flatpickr-weekdays {
+  width: 182px !important;
+  background: transparent;
+}
+
+span.flatpickr-weekday {
+  display: inline-block;
+  width: 26px !important;
+  font-size: 0.65rem !important;
+  font-weight: 800;
+  color: #94a3b8;
+  margin: 0 !important;
+  padding: 0 !important;
+  text-align: center;
+}
+
+/* REGRAS PARA OS DIAS DA GRADE */
+/* REGRAS PARA OS DIAS DA GRADE */
+.dayContainer {
+  width: 182px !important;
+  min-width: 182px !important;
+  max-width: 182px !important;
+  padding: 0 !important;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* Estilo Base do Dia */
+.flatpickr-day {
+  width: 26px !important;
+  max-width: 26px !important;
+  height: 26px !important;
+  line-height: 26px !important;
+  font-size: 0.75rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent !important;
+}
+
+/* DIA DE HOJE: Verde mais escuro para destaque */
+.flatpickr-day.today {
+  border-color: #065f46 !important; /* Verde Esmeralda Escuro */
+  color: #065f46 !important; 
+  background: #f0fdf4 !important;
+  font-weight: 800 !important;
+}
+
+/* O QUE VOCÊ CLICA (SELECIONADO): Forçando a cor branca no texto */
+.flatpickr-calendar .flatpickr-day.selected, 
+.flatpickr-calendar .flatpickr-day.selected:hover, 
+.flatpickr-calendar .flatpickr-day.selected:focus,
+.flatpickr-calendar .flatpickr-day.startRange,
+.flatpickr-calendar .flatpickr-day.endRange {
+  background: #10b981 !important; /* Verde Gendo */
+  border-color: #10b981 !important;
+  color: #ffffff !important; /* FORÇA BRANCO */
+  fill: #ffffff !important;
+  -webkit-box-shadow: none !important;
+  box-shadow: none !important;
+}
+
+/* Quando o dia de hoje for o selecionado */
+.flatpickr-day.today.selected {
+  background: #065f46 !important; /* Fica no verde escuro */
+  color: #ffffff !important;
+  border-color: #065f46 !important;
+}
+
+/* Dias de outros meses (opacidade menor) */
+.flatpickr-day.flatpickr-disabled, 
+.flatpickr-day.prevMonthDay, 
+.flatpickr-day.nextMonthDay {
+  color: #cbd5e1 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+/* LINHA DE TEMPO ATUAL (INDICADOR DE AGORA) */
+.gendo-now-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background-color: #ef4444; /* Vermelho vibrante */
+    z-index: 50;
+    pointer-events: none; /* Não atrapalha o clique nos cards */
+    display: flex;
+    align-items: center;
+}
+
+/* Bolinha indicadora na coluna de horas */
+.gendo-now-line::before {
+    content: "";
+    position: absolute;
+    left: -5px;
+    width: 10px;
+    height: 10px;
+    background-color: #ef4444;
+    border-radius: 50%;
+}
+
+/* =========================================
+   RESTANTE DOS ESTILOS (MANTIDOS)
+========================================= */
+.filtro-data-input { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.5rem 1rem; font-weight: 600; background: #fff; }
+.btn-novo { background: #3b82f6; color: white; border: none; padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 700; transition: 0.2s; }
+.modal-content { border: none; border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); }
+.form-age-input { border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem; }
+.card-resumo-age { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem; }
+
+@media (max-width: 768px) {
+  .gendo-prof-column { min-width: 150px; }
+  .gendo-time-column { width: 50px; }
+  .col-md-2 { max-width: 100% !important; }
+}
+
+/* Força o Modal Global do MR SALÃO a ficar na frente de qualquer outro modal */
+#modalGlobal {
+  z-index: 1070 !important;
+}
+.modal-backdrop:last-child {
+  z-index: 1065 !important;
+}
+
+/* BOTÃO NOVO AGENDAMENTO DINÂMICO */
+.btn-novo { 
+  /* Usa a cor definida nas configurações ou azul como padrão */
+  background-color: var(--accent-color, #3b82f6); 
+  color: white; 
+  border: none; 
+  padding: 0.6rem 1.2rem; 
+  border-radius: 8px; 
+  font-weight: 700; 
+  transition: all 0.3s ease; 
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.btn-novo:hover {
+  filter: brightness(0.9); /* Escurece levemente ao passar o mouse */
+  transform: translateY(-1px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  color: white;
+}
+
+.btn-novo:active {
+  transform: translateY(0);
+}
+
+/* Correção para o Botão Salvar do Modal */
+.btnSalvarAge {
+    /* Usa a cor definida nas configurações ou azul como padrão */
+  background-color: var(--accent-color, #3b82f6); 
+  color: white; 
+  border: none; 
+  padding: 0.6rem 1.2rem; 
+  border-radius: 8px; 
+  font-weight: 700; 
+  transition: all 0.3s ease; 
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.btnSalvarAge:hover {
+    filter: brightness(0.9); /* Escurece levemente ao passar o mouse */
+  transform: translateY(-1px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  color: white;
+}
+
+.btnSalvarAge:active {
+  transform: translateY(0);
+}
+
+/* Força o modal de edição a ficar na frente de tudo */
+#modalProfissional {
+  z-index: 1070 !important;
+}
+/* Garante que o fundo escuro não cubra o modal novo */
+.modal-backdrop {
+  z-index: 1060 !important;
+}
+/* Destrava o scroll do mouse caso o modal anterior tenha travado */
+body.modal-open {
+  overflow: auto !important;
+  padding-right: 0 !important;
+}
+
+#modalComanda { z-index: 1080 !important; }
+/* Forçar sumiço total de elementos da comanda fechada */
+.ocultar-elemento {
+    display: none !important;
+}
+
+/* Ajuste para o Footer da Comanda que você enviou */
+#footerComanda.d-none {
+    display: none !important;
+}
+/* Quando a comanda estiver em modo leitura, garantimos que nada de edição apareça */
+#modalComanda[data-modo-leitura="true"] #footerComanda,
+#modalComanda[data-modo-leitura="true"] #containerAcoesComanda,
+#modalComanda[data-modo-leitura="true"] .btn-delete-item {
+    display: none !important;
+}
+/* Se o título contiver (RECEBIDO), esconde o rodapé via CSS puro também */
+#modalComanda:has([id="nomeClienteComanda"]:contains("(RECEBIDO)")) #footerComanda {
+    display: none !important;
+}
+</style>

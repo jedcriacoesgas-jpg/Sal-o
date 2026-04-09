@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Salão de Beleza - Acesso</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
+    <!-- O servidor precisa usar createTemplateFromFile para processar as linhas abaixo -->
+    <?!= include('style-login'); ?>
+  </head>
+  <body>
+    
+    <?!= include('front-login'); ?>
+
+    <!-- Bootstrap JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+let modoRecuperacao = false;
+
+(function() {
+  const tema = localStorage.getItem('temaGlobal');
+  const cor = localStorage.getItem('corGlobal');
+  if (tema === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  if (cor) document.documentElement.style.setProperty('--header-color', cor);
+})();
+
+function alternarRecuperacao(ativar) {
+  modoRecuperacao = ativar;
+  const blocoSenha = document.getElementById('blocoSenha');
+  const blocoMetodo = document.getElementById('blocoMetodoRecuperacao'); // Referência ao novo bloco
+  const titulo = document.getElementById('tituloLogin');
+  const subtitulo = document.getElementById('subtituloLogin');
+  const btnEntrar = document.getElementById('btnEntrar');
+  const btnVoltar = document.getElementById('btnVoltar');
+  const icone = document.getElementById('iconeLogin');
+  const divErro = document.getElementById('loginErro');
+  const inputSenha = document.getElementById('login_senha');
+
+  divErro.classList.add('d-none');
+
+  if (ativar) {
+    blocoSenha.classList.add('d-none');
+    blocoMetodo.classList.remove('d-none'); // Mostra opção Email/Whats
+    inputSenha.required = false;
+    titulo.innerText = "Recuperar Senha";
+    subtitulo.innerText = "Escolha como deseja receber sua nova senha";
+    icone.className = "bi bi-patch-question-fill";
+    btnEntrar.innerHTML = '<i class="bi bi-send me-2"></i>RECUPERAR ACESSO';
+    btnVoltar.classList.remove('d-none');
+  } else {
+    blocoSenha.classList.remove('d-none');
+    blocoMetodo.classList.add('d-none'); // Esconde opção Email/Whats
+    inputSenha.required = true;
+    titulo.innerText = "Acesso ao Sistema";
+    subtitulo.innerText = "Gerenciamento Integrado";
+    icone.className = "bi bi-shield-lock-fill";
+    btnEntrar.innerHTML = '<i class="bi bi-box-arrow-in-right me-2"></i>ENTRAR NO SISTEMA';
+    btnVoltar.classList.add('d-none');
+  }
+}
+
+window.limparCamposLogin = function() {
+  const form = document.getElementById('formLogin');
+  if(form) form.reset();
+  const btn = document.getElementById('btnEntrar');
+  const divErro = document.getElementById('loginErro');
+  if (divErro) divErro.classList.add('d-none');
+  if (btn) {
+    btn.disabled = false;
+    alternarRecuperacao(false);
+  }
+};
+
+document.getElementById('formLogin').onsubmit = function(e) {
+  e.preventDefault();
+  
+  const btn = document.getElementById('btnEntrar');
+  const divErro = document.getElementById('loginErro');
+  const email = document.getElementById('login_email').value;
+
+  btn.disabled = true;
+  divErro.classList.add('d-none');
+
+  if (modoRecuperacao) {
+    // Captura o método selecionado (email ou whatsapp)
+    const metodo = document.querySelector('input[name="metodoRecuperar"]:checked').value;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>PROCESSANDO...';
+    
+    // CHAMADA ATUALIZADA: enviando email e metodo para o .gs
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send me-2"></i>RECUPERAR ACESSO';
+        
+        if (res.sucesso) {
+          const funcAviso = (window.parent && window.parent.mostrarMsg) || window.mostrarMsg;
+
+          if (metodo === 'whatsapp' && res.whatsapp) {
+            // Lógica para disparar o WhatsApp
+            const fone = res.whatsapp.replace(/\D/g, ''); 
+            
+            const textoMsg = "🔑 *RECUPERAÇÃO DE ACESSO*\n" +
+                             "*Sistema Salão de Beleza* \n\n" +
+                             "Olá, *" + (res.nome || "Usuário") + "*!\n" +
+                             "O Sistem gerou uma senha temporária para você.\n\n" +
+                             "Sua nova senha temporária é: \n\n" +
+                             "*" + res.novaSenha + "*\n\n" +
+                             "_Por favor, altere sua senha ao entrar._\n\n" +
+                             "Se não foi você quem pediu desconsidere.";
+                             
+            
+            const msgZap = window.encodeURIComponent(textoMsg);
+            const linkZap = "https://api.whatsapp.com/send?phone=55" + fone + "&text=" + msgZap;
+            window.open(linkZap, '_blank');
+            
+            if(funcAviso) {
+              funcAviso("SUCESSO", "WHATSAPP ABERTO PARA " + res.nome.toUpperCase(), "success");
+            }
+          } else {
+            // Lógica para quando o método for E-mail
+            const msg = "SE O E-MAIL ESTIVER CADASTRADO, VOCÊ RECEBERÁ A SENHA EM BREVE.";
+            if(funcAviso) {
+              funcAviso("SISTEMA", msg, "success");
+            } else {
+              alert(msg);
+            }
+          }
+          // Volta para a tela de login após o sucesso
+          alternarRecuperacao(false);
+        } else {
+          // Exibe erro retornado pelo servidor
+          divErro.innerText = res.msg.toUpperCase();
+          divErro.classList.remove('d-none');
+        }
+      })
+      .recuperarSenha(email, metodo); // <-- IMPORTANTE: Passando os dois parâmetros
+
+  } else {
+    const senha = document.getElementById('login_senha').value;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>AUTENTICANDO...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.sucesso) {
+          localStorage.setItem('usuarioLogado', JSON.stringify(res));
+          if (typeof verificarAutenticacao === 'function') {
+            verificarAutenticacao();
+            setTimeout(limparCamposLogin, 300);
+          } else {
+            window.top.location.reload(); 
+          }
+        } else {
+          divErro.innerText = res.msg.toUpperCase();
+          divErro.classList.remove('d-none');
+          btn.disabled = false;
+          btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-2"></i>ENTRAR NO SISTEMA';
+        }
+      })
+      .withFailureHandler(function(){
+          divErro.innerText = "ERRO DE CONEXÃO COM O SERVIDOR";
+          divErro.classList.remove('d-none');
+          btn.disabled = false;
+          btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-2"></i>ENTRAR NO SISTEMA';
+      })
+      .validarLogin(email, senha);
+  }
+};
+</script>
+  </body>
+</html>

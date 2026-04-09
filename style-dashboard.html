@@ -1,0 +1,84 @@
+<style>
+  /* 1. RESET TOTAL DO CORPO */
+  html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      background-color: #f8fafc !important; /* Cor de fundo oficial */
+      overflow-x: hidden !important; /* Mata o scroll lateral */
+  }
+
+  /* 2. CONTAINER PRINCIPAL (Onde o GAS injeta o código) */
+  #conteudo-principal {
+      background-color: #f8fafc !important;
+      min-height: 100vh !important;
+      display: block;
+      width: 100% !important;
+  }
+
+  /* 3. O DASHBOARD */
+  .dash-container { 
+      padding: 20px; 
+      background-color: #f8fafc; 
+      /* Removido o min-height daqui para não somar com o de cima */
+  }
+
+  /* 4. AJUSTE DE ROWS (O maior causador de barras de rolagem) */
+  .row {
+      margin-right: 0 !important;
+      margin-left: 0 !important;
+  }
+
+  /* 5. DESIGN DOS CARDS */
+  .dash-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+  }
+  
+  .card-stat {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+    border-left: 5px solid var(--accent-color, #0d6efd); 
+    transition: transform 0.2s;
+  }
+  
+  .card-stat:hover { transform: translateY(-5px); }
+  .card-stat h3 { font-size: 0.8rem; color: #64748b; text-transform: uppercase; margin-bottom: 10px; font-weight: 700; }
+  .card-stat .value { font-size: 1.8rem; font-weight: 800; color: #1e293b; }
+  
+  .btn-quick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 25px;
+    border-radius: 10px;
+    font-weight: 600;
+    transition: 0.3s;
+    border: none;
+    background-color: var(--accent-color, #0d6efd);
+    color: white !important;
+  }
+
+  .next-appointments {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+  }
+
+  /* 6. MODAIS E DESFOQUE */
+  body.modal-open {
+    overflow: hidden !important;
+    padding-right: 0 !important; /* Evita que o layout "pule" ao abrir modal */
+  }
+
+  .fundo-desfocado {
+    filter: blur(5px);
+    pointer-events: none;
+  }
+</style>

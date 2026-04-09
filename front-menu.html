@@ -1,0 +1,130 @@
+<!-- SIDEBAR -->
+<aside id="sidebar">
+
+  <div class="sidebar-header">
+  <div class="brand-logo">
+    <i class="bi bi-scissors" style="color: var(--accent-color);"></i>
+    <span>Mr Salão</span>
+  </div>
+
+    <button id="btn-toggle-sidebar" title="Recolher Menu">
+      <i class="bi bi-chevron-left"></i>
+    </button>
+  </div>
+
+  <ul class="sidebar-nav">
+
+    <li class="nav-item">
+      <a class="nav-link active" data-page="Dashboard" onclick="irPara('Dashboard')">
+        <i class="bi bi-house-door"></i> <span>Início</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link" data-page="agendamentos" onclick="irPara('agendamentos')">
+        <i class="bi bi-calendar-check"></i> <span>Agendamentos</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link" data-page="Clientes" onclick="irPara('Clientes')">
+        <i class="bi bi-people"></i> <span>Clientes</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link" data-page="profissionais" onclick="irPara('profissionais')">
+        <i class="bi bi-person-badge"></i> <span>Profissionais</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link" data-page="categorias" onclick="irPara('categorias')">
+        <i class="bi bi-tags"></i> <span>Categorias</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link" data-page="servicos" onclick="irPara('servicos')">
+        <i class="bi bi-scissors"></i> <span>Serviços</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link" data-page="produtos" onclick="irPara('produtos')">
+        <i class="bi bi-basket"></i> <span>Produtos</span>
+      </a>
+    </li>
+
+    <li class="nav-item" data-nivel="admin,gerente">
+      <a class="nav-link" data-page="Financeiro" onclick="irPara('Financeiro')">
+        <i class="bi bi-cash-stack"></i> <span>Financeiro</span>
+      </a>
+    </li>
+
+    <li class="nav-item" data-nivel="admin">
+      <a class="nav-link" data-page="Usuarios" onclick="trocarTela('Usuarios')">
+        <i class="bi bi-person-gear"></i> <span>Usuários</span>
+      </a>
+    </li>
+
+    <li class="nav-item" data-nivel="admin">
+      <a class="nav-link" data-page="Configuracoes" onclick="irPara('Configuracoes')">
+        <i class="bi bi-gear"></i> <span>Configurações</span>
+      </a>
+    </li>
+
+  </ul>
+
+<div class="sidebar-footer">
+  <div class="user-avatar" id="user-initials">?</div>
+  <div class="user-info">
+    <div id="user-name-display" class="user-name">
+      Utilizador
+    </div>
+    <div onclick="logout()" class="btn-logout">
+      Sair
+    </div>
+  </div>
+</div>
+
+</aside>
+
+<!-- BOTÃO MOBILE (FIXO SOBRE O CONTEÚDO) -->
+<button id="btn-open-sidebar"
+        class="btn btn-dark d-lg-none"
+        style="
+          position: fixed;
+          top: 15px;
+          left: 15px;
+          z-index: 3000;
+        ">
+  ☰
+</button>
+
+<!-- MODAL GLOBAL DE CONFIRMAÇÃO -->
+<div class="modal fade" id="modalConfirmacao" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title">Confirmação</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <p id="textoConfirmacao"></p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          Cancelar
+        </button>
+        <button type="button" class="btn btn-danger" id="btnConfirmarAcao">
+          Confirmar
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

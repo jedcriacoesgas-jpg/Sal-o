@@ -1,0 +1,129 @@
+<div class="container-usuarios">
+  
+  <div class="header-secao d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h5 class="fw-bold mb-0 text-dark">Gestão de Usuários</h5>
+      <p class="text-muted small mb-0">Controle de acessos e permissões do sistema</p>
+    </div>
+    
+    <div class="d-flex gap-2 align-items-center">
+      <div class="d-flex align-items-center gap-2" style="width: 300px;">
+        <i class="bi bi-search text-muted" style="font-size: 0.9rem;"></i>
+        <input type="text"
+               id="buscaUsuario"
+               class="form-control form-control-sm"
+               placeholder="Pesquisar..."
+               onkeyup="filtrarTabelaUsuarios()"
+               style="height:42px;">
+      </div>
+
+      <button class="btn btn-sm d-flex align-items-center gap-1 text-white shadow-sm"
+              style="background-color: var(--accent-color); border:none; height:42px; padding: 0 20px; font-weight: 600; border-radius: 10px;"
+              onclick="prepararNovoUsuario()">
+        <i class="bi bi-person-plus-fill"></i>
+        <span>Novo usuário</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card card-usuarios border-0 shadow-sm" style="border-radius: 12px; overflow: hidden;">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="bg-light">
+          <tr>
+            <th class="ps-3 border-0 py-3 text-muted small fw-bold">NOME</th>
+            <th class="border-0 py-3 text-muted small fw-bold">E-MAIL</th>
+            <th class="border-0 py-3 text-muted small fw-bold">WHATSAPP</th>
+            <th class="border-0 py-3 text-muted small fw-bold">NÍVEL</th>
+            <th class="text-center border-0 py-3 text-muted small fw-bold">AÇÕES</th>
+          </tr>
+        </thead>
+        <tbody id="corpoTabelaUsuarios" class="border-top-0">
+          </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalUsuario" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow" style="border-radius: 15px;">
+      <form id="formUsuario">
+        <div class="modal-header py-3 border-bottom-0">
+          <h6 class="modal-title fw-bold" id="tituloModalUser">Novo usuário</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <input type="hidden" id="idUser">
+          
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted">Nome completo</label>
+            <input type="text" id="user_nome" class="form-control" required placeholder="Ex: João Silva">
+          </div>
+
+          <div class="row">
+            <div class="col-md-7 mb-3">
+              <label class="form-label small fw-bold text-muted">E-mail</label>
+              <input type="email" id="user_email" class="form-control" required placeholder="email@exemplo.com">
+            </div>
+            <div class="col-md-5 mb-3">
+              <label class="form-label small fw-bold text-muted">WhatsApp</label>
+              <input type="text" id="user_whatsapp" class="form-control" onkeyup="mascaraWhatsapp(this)" placeholder="(00) 00000-0000">
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label small fw-bold text-muted">Nível de acesso</label>
+              <select id="user_nivel" class="form-select" required>
+                <option value="Operador">Operador</option>
+                <option value="Gerente">Gerente</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            
+            <div class="col-md-6 mb-3">
+              <label class="form-label small fw-bold text-muted" id="labelSenhaReq">Senha</label>
+              <input type="password" id="user_senha" class="form-control" placeholder="••••••••" oninput="validarForcaSenha()">
+              <small id="ajudaSenha" class="text-muted d-none" style="font-size: 0.7rem;">Deixe vazio para manter a atual</small>
+              
+              <div id="feedbackSenha" class="mt-2 p-2 border rounded bg-light d-none" style="font-size: 0.75rem;">
+                <div id="regraComprimento" class="text-danger mb-1"><i class="bi bi-x-circle me-1"></i>Mínimo 8 caracteres</div>
+                <div id="regraMaiuscula" class="text-danger mb-1"><i class="bi bi-x-circle me-1"></i>Uma letra maiúscula</div>
+                <div id="regraMinuscula" class="text-danger mb-1"><i class="bi bi-x-circle me-1"></i>Uma letra minúscula</div>
+                <div id="regraNumero" class="text-danger"><i class="bi bi-x-circle me-1"></i>Ao menos 1 número</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-top-0 bg-light p-3" style="border-radius: 0 0 15px 15px;">
+          <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none fw-bold" data-bs-dismiss="modal">CANCELAR</button>
+          <button type="submit" id="btnSalvarUsuario" class="btn btn-primary px-4 shadow-sm" 
+                  style="background-color: var(--accent-color); border:none; font-weight: 600; font-size: 0.85rem;">
+            SALVAR USUÁRIO
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalConfirmacao" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h6 class="modal-title fw-bold">Confirmação</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p id="textoConfirmacao" class="text-muted mb-0" style="font-size: 0.9rem;"></p>
+      </div>
+      <div class="modal-footer border-top-0 pt-0">
+        <button type="button" class="btn btn-sm btn-light fw-bold" data-bs-dismiss="modal">Não</button>
+        <button type="button" id="btnConfirmarAcao" class="btn btn-sm btn-danger fw-bold px-3">
+          Sim, excluir
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

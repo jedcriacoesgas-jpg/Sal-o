@@ -1,0 +1,154 @@
+<script>
+/**
+ * MÓDULO DE CATEGORIAS - MR SALÃO
+ */
+
+document.addEventListener('DOMContentLoaded', function() {
+  setTimeout(carregarCategorias, 500);
+});
+
+function carregarCategorias() {
+  const corpo = document.getElementById('corpoTabelaCategorias');
+  if(!corpo) return;
+
+  // Ajustado colspan para 4
+  corpo.innerHTML = '<tr><td colspan="4" class="text-center p-4"><div class="spinner-border spinner-border-sm text-primary"></div> Carregando...</td></tr>';
+
+  google.script.run
+    .withSuccessHandler(function(lista) {
+      let html = "";
+      if (!lista || lista.length === 0) {
+        html = '<tr><td colspan="4" class="text-center p-4 text-muted">Nenhuma categoria encontrada.</td></tr>';
+      } else {
+        lista.forEach(function(c) {
+          // Garante que se não tiver ícone, use um padrão
+          const iconeCat = c.icone || 'bi-tag';
+
+          html += `
+            <tr>
+              <td class="ps-4 text-muted small align-middle">#${c.id.toString().slice(-4)}</td>
+              
+              <td class="text-center align-middle">
+                <div class="bg-light d-inline-flex align-items-center justify-content-center" 
+                     style="width: 32px; height: 32px; border-radius: 8px; color: var(--accent-color);">
+                  <i class="bi ${iconeCat} fs-5"></i>
+                </div>
+              </td>
+
+              <td class="align-middle">
+                <span class="fw-bold text-dark">${c.nome.toUpperCase()}</span>
+              </td>
+
+              <td class="text-center align-middle pe-4">
+                <div class="d-flex justify-content-center gap-2">
+                  <button class="btn-acao-prof" onclick="editarCategoria('${c.id}', '${c.nome}', '${iconeCat}')">
+                    <i class="bi bi-pencil text-primary"></i>
+                  </button>
+                  <button class="btn-acao-prof btn-delete-prof" onclick="excluirCatBtn('${c.id}')">
+                    <i class="bi bi-trash text-danger"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+        });
+      }
+      corpo.innerHTML = html;
+    })
+    .buscarCategoriasCompleto();
+}
+
+function atualizarPreviewIcone(valor) {
+    const preview = document.getElementById('previewIcone');
+    if (!preview) return;
+    
+    // Se o campo estiver vazio, usa o ícone de tag padrão
+    if (!valor || valor.trim() === "") {
+        preview.className = "bi bi-tag";
+    } else {
+        // Adiciona "bi " antes do valor caso o usuário esqueça de digitar
+        const nomeIcone = valor.startsWith('bi-') ? valor : 'bi-' + valor;
+        preview.className = "bi " + nomeIcone;
+    }
+}
+
+function prepararNovaCategoria() {
+  const form = document.getElementById('formCategoria');
+  if(form) form.reset();
+  document.getElementById('idCat').value = "";
+  document.getElementById('tituloModalCat').innerText = "Nova categoria";
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCategoria')).show();
+}
+
+function editarCategoria(id, nome, icone) {
+    document.getElementById('tituloModalCat').innerText = "Editar Categoria";
+    document.getElementById('idCat').value = id;
+    document.getElementById('cat_nome').value = nome;
+    
+    // Preenche o input do ícone e atualiza o desenho lateral
+    const inputIcone = document.getElementById('cat_icone');
+    inputIcone.value = icone || 'bi-tag';
+    atualizarPreviewIcone(inputIcone.value);
+
+    const modal = new bootstrap.Modal(document.getElementById('modalCategoria'));
+    modal.show();
+}
+
+document.getElementById('formCategoria').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnSalvarCat');
+  const originalHtml = btn.innerHTML;
+  
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+  const dados = {
+    id: document.getElementById('idCat').value,
+    nome: document.getElementById('cat_nome').value
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      btn.disabled = false; 
+      btn.innerHTML = originalHtml;
+      
+      if(res && res.sucesso) {
+        const modalEl = document.getElementById('modalCategoria');
+        const modalInstance = bootstrap.Modal.getInstance(modalEl);
+        if(modalInstance) modalInstance.hide();
+        
+        carregarCategorias();
+        
+        // Atualiza o select de profissionais se estiver aberto
+        if(typeof atualizarSelectCategorias === 'function') atualizarSelectCategorias();
+        
+        UI.sucesso(res.msg);
+      } else {
+        UI.erro(res ? res.msg : "Erro desconhecido");
+      }
+    })
+    .withFailureHandler(function(err) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+      UI.erro("Erro na comunicação com o Google: " + err);
+    })
+    .salvarCategoria(dados);
+});
+
+function excluirCatBtn(id) {
+  UI.confirmar("Deseja excluir esta categoria? Isso afetará a organização de profissionais e serviços.", function() {
+    google.script.run.withSuccessHandler(res => {
+      carregarCategorias();
+      UI.delete(res.msg);
+    }).excluirCategoria(id);
+  });
+}
+
+function filtrarCategorias() {
+  const busca = document.getElementById('buscaCat').value.toLowerCase().trim();
+  const linhas = document.querySelectorAll('#corpoTabelaCategorias tr');
+  linhas.forEach(linha => {
+    const texto = linha.innerText.toLowerCase();
+    linha.style.display = texto.includes(busca) ? '' : 'none';
+  });
+}
+</script>

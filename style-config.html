@@ -1,0 +1,181 @@
+<style>
+:root {
+  --accent-color: #2563eb;
+  --sidebar-bg: #1e293b;
+  --sidebar-title-color: #ffffff;
+  --sidebar-text-color: #cbd5e1; /* Cor dos itens do menu */
+  --sidebar-active: #3b82f6;
+  --label-color: #64748b;
+}
+
+/* Container Principal */
+.config-container {
+  max-width: 850px;
+  margin: 0 auto;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+.config-title {
+  font-size: 1.15rem; /* Fonte menor e elegante */
+  font-weight: 700;
+  color: #1e293b;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+}
+
+/* Cards mais compactos */
+.card-config {
+  background: #ffffff;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 18px;
+}
+
+.card-config-header {
+  background: #f8fafc;
+  padding: 8px 16px; /* Padding reduzido */
+  font-size: 0.85rem; /* Fonte de cabeçalho reduzida */
+  font-weight: 600;
+  color: #475569;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-config-body {
+  padding: 15px 20px; /* Mais equilibrado */
+}
+
+/* Labels e Inputs Proporcionais */
+.form-label {
+  font-weight: 600;
+  font-size: 0.75rem; /* Fonte label pequena (padrão SaaS) */
+  color: #64748b;
+  margin-bottom: 4px;
+  text-transform: uppercase; /* Dá um ar mais profissional */
+  letter-spacing: 0.02em;
+}
+
+.form-control, .form-select, textarea {
+  font-size: 0.85rem !important; /* Texto interno menor */
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  padding: 6px 10px; /* Input menos alto */
+  color: #334155;
+}
+
+/* Grid de Cores mais delicado */
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.color-item {
+  background: #f1f5f9;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.color-item label {
+  font-size: 0.7rem;
+  margin-bottom: 5px;
+}
+
+.color-input-wrapper {
+  height: 32px; /* Altura fixa para alinhar tudo */
+  padding: 2px 8px;
+}
+
+.color-input-wrapper input[type="color"] {
+  width: 22px;
+  height: 22px;
+}
+
+.color-input-wrapper span {
+  font-size: 0.75rem;
+}
+
+/* Helpers e Badges */
+.alert-info-soft {
+  background-color: #f0f7ff;
+  border: 1px solid #e0e7ff;
+  color: #4338ca;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+}
+
+.tag-helper {
+  font-size: 0.7rem;
+  margin-top: 6px;
+}
+
+.badge {
+  font-size: 0.65rem !important;
+  padding: 4px 6px !important;
+  font-weight: 500;
+}
+
+/* Botão de Salvar mais discreto */
+.btn-save-custom {
+  background-color: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  padding: 8px 20px;
+  transition: all 0.2s;
+}
+
+.btn-save-custom:hover {
+  background-color: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+/* Força os itens do menu a obedecerem a configuração de cor */
+.sidebar a, 
+.sidebar .nav-link, 
+.sidebar .nav-link i, 
+.sidebar span {
+  color: var(--sidebar-text-color) !important;
+  transition: color 0.3s ease;
+}
+
+/* Cor quando o mouse passa por cima (opcional: um pouco mais claro) */
+.sidebar a:hover, 
+.sidebar .nav-link:hover {
+  filter: brightness(1.2);
+}
+
+/* Cor do item ativo (se você tiver a classe .active) */
+.sidebar .nav-link.active {
+  background-color: var(--sidebar-active) !important;
+  color: white !important; /* Ou use outra variável se preferir */
+}
+
+/* Altere a classe do seu botão ou use o seletor abaixo */
+.btn-primary, .btn-save-custom {
+    background-color: var(--accent-color) !important;
+    border-color: var(--accent-color) !important;
+    transition: all 0.3s ease;
+}
+
+.btn-primary:hover, .btn-save-custom:hover {
+    filter: brightness(0.9); /* Escurece levemente ao passar o mouse */
+}
+
+/* Garante que as abas de navegação interna não herdem a cor do menu lateral */
+.nav-tabs .nav-link {
+    color: var(--label-color) !important; /* Ou use #475569 se quiser fixo */
+}
+
+.nav-tabs .nav-link.active {
+    color: var(--accent-color) !important; /* A aba ativa fica com a cor do botão principal */
+    border-bottom: 2px solid var(--accent-color) !important;
+}
+</style>

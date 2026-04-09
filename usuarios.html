@@ -1,0 +1,321 @@
+<script>
+/**
+ * MÓDULO DE USUÁRIOS - MR SALÃO
+ * Integração com GAS + Sistema Global UI
+ */
+
+/* =========================================
+   1. MÁSCARA WHATSAPP
+========================================= */
+function mascaraWhatsapp(i) {
+  let v = i.value.replace(/\D/g, '');
+  v = v.replace(/^(\d{2})(\d)/g, "($1) $2");
+  v = v.replace(/(\d{5})(\d)/, "$1-$2");
+  i.value = v;
+}
+
+/* =========================================
+   VALIDAÇÃO DE SENHA (REGRAS ATUALIZADAS)
+========================================= */
+function atualizarRegra(id, valido) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  
+  if (valido) {
+    el.classList.remove('text-danger');
+    el.classList.add('text-success');
+    el.querySelector('i').className = 'bi bi-check-circle-fill me-1';
+  } else {
+    el.classList.remove('text-success');
+    el.classList.add('text-danger');
+    el.querySelector('i').className = 'bi bi-x-circle me-1';
+  }
+}
+
+function validarForcaSenha() {
+  const senha = document.getElementById('user_senha').value;
+  const feedback = document.getElementById('feedbackSenha');
+  const idEdicao = document.getElementById('idUser').value;
+  
+  // Se for edição e a senha estiver vazia, não precisa validar
+  if (idEdicao && senha === "") {
+    feedback.classList.add('d-none');
+    return true;
+  }
+
+  feedback.classList.remove('d-none');
+  
+  const temOito = senha.length >= 8;
+  const temMaiuscula = /[A-Z]/.test(senha);
+  const temMinuscula = /[a-z]/.test(senha);
+  const temNumero = /[0-9]/.test(senha);
+
+  atualizarRegra('regraComprimento', temOito);
+  atualizarRegra('regraMaiuscula', temMaiuscula);
+  atualizarRegra('regraMinuscula', temMinuscula);
+  atualizarRegra('regraNumero', temNumero);
+
+  return temOito && temMaiuscula && temMinuscula && temNumero;
+}
+
+
+/* =========================================
+   2. CARREGAR LISTA
+========================================= */
+function carregarListaUsuarios() {
+
+  const corpo = document.getElementById('corpoTabelaUsuarios');
+  if (!corpo) return;
+
+  // AJUSTE: Alterado colspan para 5 devido à remoção da coluna ID
+  corpo.innerHTML =
+    '<tr><td colspan="5" class="text-center p-4">' +
+    '<div class="spinner-border spinner-border-sm text-primary"></div> A carregar dados...' +
+    '</td></tr>';
+
+  google.script.run
+    .withSuccessHandler(function (usuarios) {
+
+      let html = "";
+
+      if (!usuarios || usuarios.length === 0) {
+        // AJUSTE: Alterado colspan para 5
+        html = '<tr><td colspan="5" class="text-center p-4">Nenhum usuário encontrado.</td></tr>';
+      } else {
+
+        usuarios.forEach(u => {
+
+          html += `
+            <tr>
+              <td class="ps-3 fw-bold align-middle">${u.nome}</td>
+              <td class="align-middle">${u.email}</td>
+              <td class="align-middle">${u.whatsapp || '-'}</td>
+              <td class="align-middle">
+                <span class="badge bg-light text-dark border fw-normal" style="padding: 5px 10px;">
+                  ${u.nivel}
+                </span>
+              </td>
+              <td class="text-center align-middle">
+                <div class="d-flex justify-content-center gap-2">
+                  <button class="btn btn-sm btn-light border" 
+                          title="Editar Usuário" 
+                          onclick="editarUsuario('${u.id}')">
+                    <i class="bi bi-pencil text-primary"></i>
+                  </button>
+
+                  <button class="btn btn-sm btn-light border" 
+                          title="Excluir Usuário" 
+                          onclick="excluirUsuarioBtn('${u.id}')">
+                    <i class="bi bi-trash text-danger"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+        });
+      }
+
+      corpo.innerHTML = html;
+
+    })
+    .withFailureHandler(function (err) {
+
+      // AJUSTE: Alterado colspan para 5
+      corpo.innerHTML =
+        '<tr><td colspan="5" class="text-center text-danger p-4">' +
+        'Erro ao carregar: ' + err +
+        '</td></tr>';
+
+      UI.erro("Erro ao carregar usuários.");
+
+    })
+    .buscarUsuarios();
+}
+
+
+/* =========================================
+   3. NOVO USUÁRIO
+========================================= */
+function prepararNovoUsuario() {
+
+  const form = document.getElementById('formUsuario');
+  if (form) form.reset();
+
+  document.getElementById('idUser').value = "";
+  document.getElementById('user_senha').required = true;
+  document.getElementById('ajudaSenha').classList.add('d-none');
+  document.getElementById('tituloModalUser').innerText = "Novo Usuário";
+
+  const modalEl = document.getElementById('modalUsuario');
+
+  let modal = bootstrap.Modal.getInstance(modalEl);
+  if (!modal) modal = new bootstrap.Modal(modalEl);
+
+  modal.show();
+}
+
+
+/* =========================================
+   4. EDITAR USUÁRIO
+========================================= */
+function editarUsuario(id) {
+
+  google.script.run
+    .withSuccessHandler(function (u) {
+
+      if (!u) {
+        UI.erro("Usuário não encontrado.");
+        return;
+      }
+
+      document.getElementById('idUser').value = u.id;
+      document.getElementById('user_nome').value = u.nome;
+      document.getElementById('user_email').value = u.email;
+      document.getElementById('user_whatsapp').value = u.whatsapp || "";
+      document.getElementById('user_nivel').value = u.nivel;
+
+      document.getElementById('user_senha').required = false;
+      document.getElementById('user_senha').value = "";
+      document.getElementById('ajudaSenha').classList.remove('d-none');
+
+      document.getElementById('tituloModalUser').innerText = "Editar Usuário";
+
+      const modalEl = document.getElementById('modalUsuario');
+      let modal = bootstrap.Modal.getInstance(modalEl);
+      if (!modal) modal = new bootstrap.Modal(modalEl);
+
+      modal.show();
+
+    })
+    .withFailureHandler(function () {
+      UI.erro("Erro ao buscar usuário.");
+    })
+    .buscarUsuarioPorId(id);
+}
+
+
+/* =========================================
+   5. EXCLUIR USUÁRIO
+========================================= */
+function excluirUsuarioBtn(id) {
+
+  UI.confirmar(
+    "Tem a certeza que deseja excluir este usuário definitivamente?",
+    function () {
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+
+          if (res.sucesso) {
+
+            carregarListaUsuarios();
+            UI.delete(res.msg || "Usuário excluído com sucesso!");
+
+          } else {
+            UI.erro(res.msg || "Não foi possível excluir.");
+          }
+
+        })
+        .withFailureHandler(function (err) {
+          UI.erro("Erro inesperado: " + err);
+        })
+        .excluirUsuario(id);
+
+    }
+  );
+}
+
+
+/* =========================================
+   6. SALVAR (NOVO OU EDIÇÃO)
+========================================= */
+document.addEventListener('submit', function (e) {
+
+  if (!e.target || e.target.id !== 'formUsuario') return;
+
+  e.preventDefault();
+
+  const btn = document.getElementById('btnSalvarUsuario');
+  const originalText = btn.innerHTML;
+
+  btn.disabled = true;
+  btn.innerHTML =
+    '<span class="spinner-border spinner-border-sm me-2"></span>A guardar...';
+
+  const dados = {
+    id: document.getElementById('idUser').value,
+    nome: document.getElementById('user_nome').value,
+    email: document.getElementById('user_email').value,
+    whatsapp: document.getElementById('user_whatsapp').value,
+    nivel: document.getElementById('user_nivel').value,
+    senha: document.getElementById('user_senha').value
+  };
+
+  const ehEdicao = dados.id && dados.id !== "";
+
+  google.script.run
+    .withSuccessHandler(function (res) {
+
+      btn.disabled = false;
+      btn.innerHTML = originalText;
+
+      if (!res.sucesso) {
+        UI.erro(res.msg || "Erro ao salvar usuário.");
+        return;
+      }
+
+      const modalEl = document.getElementById('modalUsuario');
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      if (modal) modal.hide();
+
+      carregarListaUsuarios();
+
+      if (ehEdicao) {
+        UI.edicao(res.msg || "Usuário atualizado com sucesso!");
+      } else {
+        UI.novoRegistro(res.msg || "Novo usuário cadastrado!");
+      }
+
+    })
+    .withFailureHandler(function (err) {
+
+      btn.disabled = false;
+      btn.innerHTML = originalText;
+
+      UI.erro("Erro de comunicação: " + err);
+
+    })
+    .salvarUsuario(dados);
+
+});
+
+/* =========================================
+   7. FILTRO
+========================================= */
+function filtrarTabelaUsuarios() {
+
+  const campoBusca = document.getElementById('buscaUsuario');
+  if (!campoBusca) return;
+
+  const termo = campoBusca.value.toLowerCase();
+  const linhas = document.querySelectorAll('#corpoTabelaUsuarios tr');
+
+  linhas.forEach(linha => {
+    const texto = linha.innerText.toLowerCase();
+    linha.style.display = texto.includes(termo) ? "" : "none";
+  });
+}
+
+/* =========================================
+   8. INICIALIZAÇÃO SEGURA
+========================================= */
+(function () {
+  let tentativas = 0;
+  const intervalo = setInterval(() => {
+    if (document.getElementById('corpoTabelaUsuarios')) {
+      carregarListaUsuarios();
+      clearInterval(intervalo);
+    }
+    if (++tentativas > 20) clearInterval(intervalo);
+  }, 100);
+})();
+</script>

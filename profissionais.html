@@ -1,0 +1,683 @@
+<script>
+/**
+ * MÓDULO DE PROFISSIONAIS - MR SALÃO
+ * Ajustado para visualização correta da escala (GENDO Style)
+ */
+
+document.addEventListener('DOMContentLoaded', function() {
+  console.log("Sistema de Profissionais carregado.");
+  
+  // 1. Carrega assim que abre a página
+  setTimeout(function(){
+    carregarProfissionais();
+    atualizarSelectCategorias(); 
+  }, 500);
+
+  // 2. ATUALIZAÇÃO RÁPIDA (10 SEGUNDOS)
+  setInterval(function(){
+    carregarProfissionais();
+  }, 10000); // 10000ms = 10 segundos
+});
+
+/* =========================================
+   FUNÇÃO: CARREGAR LISTA
+========================================= */
+/* =========================================
+   FUNÇÃO: CARREGAR LISTA (VERSÃO PREMIUM - SEM PISCAR)
+========================================= */
+function carregarProfissionais() {
+  const corpo = document.getElementById('corpoTabelaProfissionais');
+  if (!corpo) return;
+
+  // REMOVIDO: corpo.innerHTML = '...Carregando...' 
+  // Mantemos os dados antigos na tela até que os novos cheguem do servidor.
+
+  google.script.run
+    .withSuccessHandler(function(lista) {
+      let html = "";
+      if (!lista || lista.length === 0) {
+        html = '<tr><td colspan="5" class="text-center p-4 text-muted">Nenhum profissional cadastrado.</td></tr>';
+      } else {
+        // Geramos o timestamp uma única vez por carregamento
+        const t = Date.now();
+
+        lista.forEach(function(p) {
+          let fotoUrl = p.foto || "";
+          let temFoto = fotoUrl && (fotoUrl.includes("http") || fotoUrl.startsWith("data:image"));
+          
+          let srcFinal = "";
+          if (temFoto) {
+            if (fotoUrl.startsWith("data:image")) {
+              srcFinal = fotoUrl; // Base64 não precisa de timestamp
+            } else {
+              // Limpa timestamp antigo e adiciona o novo para garantir atualização no PC
+              let urlLimpa = fotoUrl.split(/[?&]t=/)[0]; 
+              srcFinal = urlLimpa + (urlLimpa.includes("?") ? "&" : "?") + "t=" + t;
+            }
+          }
+
+          let fotoHtml = temFoto 
+            ? `<img src="${srcFinal}" class="prof-avatar" style="width:32px; height:32px; border-radius:50%; object-fit:cover;">`
+            : `<i class="bi bi-person-circle fs-5 text-secondary"></i>`;
+
+          const coresBadge = {
+            'Agenda aberto': 'bg-success',
+            'Pausa Almoço':  'bg-warning text-dark',
+            'Folga':         'bg-primary',
+            'Agenda Fechada': 'bg-danger'
+          };
+          const classeStatus = coresBadge[p.status] || 'bg-secondary';
+
+          html += `
+            <tr>
+              <td class="ps-4 align-middle">
+                <div class="d-flex align-items-center gap-3">
+                  <div class="d-flex align-items-center justify-content-center" style="width:32px; height:32px;">${fotoHtml}</div>
+                  <span class="fw-bold text-dark">${p.nome || 'Sem Nome'}</span>
+                </div>
+              </td>
+              <td class="align-middle text-muted">${p.categoria || '-'}</td>
+              <td class="align-middle">${p.telefone || '-'}</td>
+              <td class="text-center align-middle">
+                <span class="status-badge ${classeStatus} text-white" style="font-size: 11px; padding: 5px 10px; border-radius: 20px;">
+                   ${p.status || 'Agenda aberto'}
+                </span>
+              </td>
+              <td class="text-center align-middle pe-4">
+                <div class="d-flex justify-content-center gap-2">
+                  <button class="btn-acao-prof" onclick="editarProfissional('${p.id}')"><i class="bi bi-pencil text-primary"></i></button>
+                  <button class="btn-acao-prof btn-delete-prof" onclick="excluirProfBtn('${p.id}')"><i class="bi bi-trash text-danger"></i></button>
+                </div>
+              </td>
+            </tr>`;
+        });
+      }
+      
+      // Atualiza o conteúdo de uma vez só sem o usuário perceber o "vazio"
+      corpo.innerHTML = html;
+    })
+    .buscarProfissionais();
+}
+
+function atualizarSelectCategorias() {
+  google.script.run
+    .withSuccessHandler(function(lista) {
+      const select = document.getElementById('prof_categoria');
+      if(!select) return;
+      let html = '<option value="">Selecione...</option>';
+      lista.forEach(cat => { html += `<option value="${cat}">${cat}</option>`; });
+      select.innerHTML = html;
+    })
+    .buscarCategoriasProf();
+}
+
+/* =========================================
+   MODAL: NOVO E EDITAR
+========================================= */
+function prepararNovoProfissional() {
+  const form = document.getElementById('formProfissional');
+  if(form) form.reset();
+  
+  document.getElementById('idProf').value = "";
+  document.getElementById('prof_foto_url').value = "";
+  document.getElementById('prof_status').value = "Agenda aberto";
+  removerFotoProfJS();
+  
+  const tabDados = document.getElementById('tab-dados');
+  if (tabDados) bootstrap.Tab.getOrCreateInstance(tabDados).show();
+
+  document.getElementById('tituloModalProf').innerText = "Novo profissional";
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalProfissional')).show();
+  
+  setTimeout(gerarGridEscala, 200);
+}
+
+/* =========================================
+   FUNÇÕES DE FOTO E MÁSCARA
+========================================= */
+function visualizarFotoProf(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      document.getElementById('preview_prof_foto').innerHTML = 
+        `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;">`;
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+function removerFotoProfJS() {
+  document.getElementById('prof_foto_file').value = "";
+  document.getElementById('prof_foto_url').value = "";
+  document.getElementById('preview_prof_foto').innerHTML = `<i class="bi bi-person-bounding-box text-muted" style="font-size: 3.5rem;"></i>`;
+}
+
+function mascaraTelefone(i) {
+  let v = i.value.replace(/\D/g, '');
+  v = v.replace(/^(\d{2})(\d)/g, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2");
+  i.value = v;
+}
+
+/* =========================================
+   SALVAMENTO E ESCALA (VERSÃO MULTI-MÊS)
+========================================= */
+document.getElementById('formProfissional').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnSalvarProf');
+  const originalHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+  const dados = {
+    id:        document.getElementById('idProf').value,
+    nome:      document.getElementById('prof_nome').value,
+    telefone:  document.getElementById('prof_telef').value,
+    categoria: document.getElementById('prof_categoria').value,
+    status:    document.getElementById('prof_status').value,
+    fotoVelha: document.getElementById('prof_foto_url').value,
+    // ADICIONE AS DUAS LINHAS ABAIXO:
+    escala:    document.getElementById('id_temp_escala_bruta').value,
+    pin:       document.getElementById('prof_pin') ? document.getElementById('prof_pin').value : ""
+};
+
+  const arquivo = document.getElementById('prof_foto_file').files[0];
+
+  // Função interna para finalizar o envio após tratar a imagem (se houver)
+  const finalizarSalvamento = () => {
+    // CAPTURA DA ESCALA MULTI-MÊS
+    const seletorMes = document.getElementById('seletor_mes_escala');
+    const inputEscalaBruta = document.getElementById('id_temp_escala_bruta');
+    
+    if (seletorMes && inputEscalaBruta) {
+      const mesChave = seletorMes.value; // ex: "2026-3"
+      
+      // 1. Pega os dias selecionados no grid atual (os verdes)
+      const diasSelecionados = [];
+      document.querySelectorAll('#grid_escala_dias .dia-check.selected').forEach(el => {
+        diasSelecionados.push(el.getAttribute('data-dia'));
+      });
+
+      // 2. Tenta carregar o JSON existente para não apagar outros meses
+      let escalaObj = {};
+      try {
+        const valorAtual = inputEscalaBruta.value.trim();
+        if (valorAtual.startsWith('{')) {
+          escalaObj = JSON.parse(valorAtual);
+        } else if (valorAtual !== "") {
+          // Se era uma string simples antiga, converte para o novo formato no mês atual
+          const hoje = new Date();
+          const chaveAtual = `${hoje.getFullYear()}-${hoje.getMonth() + 1}`;
+          escalaObj[chaveAtual] = valorAtual;
+        }
+      } catch (err) {
+        escalaObj = {};
+      }
+
+      // 3. Atualiza apenas o mês que está na tela
+      escalaObj[mesChave] = diasSelecionados.join(',');
+
+      // 4. Converte de volta para string para enviar ao servidor
+      dados.escala = JSON.stringify(escalaObj);
+    }
+
+    // ENVIO PARA O SERVIDOR (Google Apps Script)
+    google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+          
+          // 1. Fecha o modal de cadastro de profissional
+          const modalElement = document.getElementById('modalProfissional');
+          const instModal = bootstrap.Modal.getInstance(modalElement);
+          if (instModal) instModal.hide();
+          
+          // 2. Atualiza a lista de profissionais na tela
+          if (typeof carregarProfissionais === 'function') {
+            carregarProfissionais();
+          }
+          
+          // 3. DISPARA O SEU MODAL PREMIUM DE SUCESSO
+          UI.sucesso("Profissional salvo com sucesso!");
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+          
+          // DISPARA O SEU MODAL PREMIUM DE ERRO
+          UI.erro("Falha ao salvar: " + err);
+        })
+        .salvarProfissional(dados); // Certifique-se que o nome da função no .gs é este
+  };
+
+  // Trata a foto antes de finalizar
+  if (arquivo) {
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const img = new Image();
+      img.src = evt.target.result;
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 300;
+        const scale = MAX_WIDTH / img.width;
+        canvas.width = MAX_WIDTH; 
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        dados.fotoNova = canvas.toDataURL('image/jpeg', 0.7);
+        finalizarSalvamento();
+      };
+    };
+    reader.readAsDataURL(arquivo);
+  } else {
+    finalizarSalvamento();
+  }
+});
+
+function prepararDadosEscala(dados, btn, originalHtml) {
+  const hoje = new Date();
+  const mesChave = `${hoje.getFullYear()}-${hoje.getMonth() + 1}`;
+  
+  const diasSelecionados = [];
+  document.querySelectorAll('#grid_escala_dias .selected').forEach(botao => {
+    if(botao.dataset.dia) diasSelecionados.push(botao.dataset.dia);
+  });
+  const escalaString = diasSelecionados.join(',');
+
+  if (!dados.id) {
+    let novaEscala = {};
+    novaEscala[mesChave] = escalaString;
+    dados.escala = JSON.stringify(novaEscala);
+    enviarProfissional(dados, btn, originalHtml);
+  } else {
+    google.script.run
+      .withSuccessHandler(function(pAtual) {
+        let escalasExistentes = {};
+        try {
+          if (pAtual.escala && pAtual.escala.startsWith('{')) {
+            escalasExistentes = JSON.parse(pAtual.escala);
+          }
+        } catch(e) {}
+        escalasExistentes[mesChave] = escalaString;
+        dados.escala = JSON.stringify(escalasExistentes);
+        enviarProfissional(dados, btn, originalHtml);
+      })
+      .buscarProfissionalPorId(dados.id);
+  }
+}
+
+function enviarProfissional(dados, btn, originalHtml) {
+  google.script.run
+    .withSuccessHandler(function(res) {
+      btn.disabled = false; 
+      btn.innerHTML = originalHtml;
+      if(res.sucesso) {
+        bootstrap.Modal.getInstance(document.getElementById('modalProfissional')).hide();
+        carregarProfissionais();
+        if (typeof carregarFiltroProfissionais === "function") carregarFiltroProfissionais();
+        UI.sucesso(res.msg || "Profissional salvo!");
+      } else {
+        UI.erro(res.msg || "Erro ao salvar.");
+      }
+    })
+    .salvarProfissional(dados);
+}
+
+function excluirProfBtn(id) {
+  UI.confirmar("Excluir definitivamente?", function() {
+    google.script.run.withSuccessHandler(res => {
+      carregarProfissionais();
+      if (typeof carregarFiltroProfissionais === "function") carregarFiltroProfissionais();
+      UI.delete(res.msg);
+    }).excluirProfissional(id);
+  });
+}
+
+function filtrarProfissionais() {
+  const busca = document.getElementById('buscaProf').value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  const linhas = document.querySelectorAll('#corpoTabelaProfissionais tr');
+  let encontrou = 0;
+
+  linhas.forEach(linha => {
+    // Normalizamos o texto da linha também para ignorar acentos na busca
+    const textoLinha = linha.innerText.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    
+    if (textoLinha.includes(busca)) {
+      linha.style.display = '';
+      encontrou++;
+    } else {
+      linha.style.display = 'none';
+    }
+  });
+
+  // OPCIONAL: Feedback visual se não encontrar nada (estilo Gendo)
+  // Se você tiver uma div de 'sem resultados', pode ativar aqui
+  const feedbackSemDados = document.getElementById('semResultadosProf');
+  if(feedbackSemDados) {
+    feedbackSemDados.style.display = (encontrou === 0 && busca !== "") ? 'block' : 'none';
+  }
+}
+
+// Variável Global para persistência de dados no modal aberto
+let escalaCarregadaDoBanco = [];
+
+/**
+ * Função principal para abrir o modal de edição
+ */
+function editarProfissional(id) {
+  if(!id) return;
+  document.body.style.cursor = 'wait';
+
+  google.script.run
+    .withSuccessHandler(function(p) {
+      document.body.style.cursor = 'default';
+      if (!p) {
+        console.error("Profissional não encontrado no servidor.");
+        return;
+      }
+
+      // 1. Preenchimento de Dados Básicos
+      document.getElementById('idProf').value = p.id;
+      document.getElementById('prof_nome').value = p.nome;
+      document.getElementById('prof_telef').value = p.telefone;
+      document.getElementById('prof_categoria').value = p.categoria;
+      document.getElementById('prof_status').value = p.status || "Agenda aberto";
+      document.getElementById('prof_foto_url').value = p.foto || "";
+      
+      // AJUSTE AQUI: Usando 'p.pin' em vez de 'prof.pin'
+      const campoPin = document.getElementById('prof_pin');
+      if (campoPin) {
+        campoPin.value = p.pin || "";
+      }
+      
+      // SALVA O JSON BRUTO em um campo oculto
+      const inputEscalaBruta = document.getElementById('id_temp_escala_bruta');
+      if (inputEscalaBruta) {
+        inputEscalaBruta.value = (typeof p.escala === 'string') ? p.escala : JSON.stringify(p.escala || {});
+      }
+
+      // 2. Tratamento da Foto
+      const preview = document.getElementById('preview_prof_foto');
+      if (p.foto && (p.foto.includes("http") || p.foto.startsWith("data:image"))) {
+        preview.innerHTML = `<img src="${p.foto}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;">`;
+      } else {
+        // Se não tiver foto, volta para o ícone padrão
+        preview.innerHTML = `<i class="bi bi-person-bounding-box text-muted" style="font-size: 3.5rem;"></i>`;
+      }
+
+      // 3. Inicializa o Combobox de Meses
+      if (typeof preencherSeletorMeses === 'function') preencherSeletorMeses();
+
+      // 4. Resetar para a primeira aba (Dados Básicos)
+      const tabPrimeira = document.getElementById('tab-dados');
+      if (tabPrimeira) {
+        bootstrap.Tab.getOrCreateInstance(tabPrimeira).show();
+      }
+      
+      // 5. Gera o Grid e Marca os dias
+      if (typeof gerarEMarcarEscala === 'function') gerarEMarcarEscala(); 
+
+      // 6. Mostrar o Modal
+      document.getElementById('tituloModalProf').innerText = "Editar profissional";
+      const modalElem = document.getElementById('modalProfissional');
+      const instModal = bootstrap.Modal.getOrCreateInstance(modalElem);
+      instModal.show();
+
+      // 7. Reforço de segurança para pintura da escala
+      if (typeof marcarDiasNaEscala === 'function') {
+        setTimeout(marcarDiasNaEscala, 400);
+      }
+    })
+    .buscarProfissionalPorId(id);
+}
+
+/**
+ * 1. Preenche o Combobox com Mês Atual + próximos meses
+ */
+function preencherSeletorMeses() {
+  const seletor = document.getElementById('seletor_mes_escala');
+  if (!seletor) return;
+  seletor.innerHTML = '';
+
+  const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const hoje = new Date();
+  const mesAtual = hoje.getMonth();
+  const anoAtual = hoje.getFullYear();
+
+  // Gera 6 meses (Atual + 5 futuros)
+  for (let i = 0; i < 6; i++) {
+    let data = new Date(anoAtual, mesAtual + i, 1);
+    let m = data.getMonth();
+    let a = data.getFullYear();
+    let valor = `${a}-${m + 1}`; 
+    
+    let opt = document.createElement('option');
+    opt.value = valor;
+    opt.innerText = `${meses[m]} / ${a}`;
+    seletor.appendChild(opt);
+  }
+}
+
+/**
+ * 2. Gera o Grid de botões compacto
+ */
+function gerarGridEscala() {
+  const grid = document.getElementById('grid_escala_dias');
+  const seletor = document.getElementById('seletor_mes_escala');
+  if (!grid || !seletor) return;
+  
+  const [ano, mes] = seletor.value.split('-').map(Number);
+  grid.innerHTML = ''; 
+
+  const diasSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const ultimoDia = new Date(ano, mes, 0).getDate(); 
+  const primeiroDiaMes = new Date(ano, mes - 1, 1).getDay();
+
+  // Data atual para comparação (zerando as horas para comparar apenas os dias)
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+
+  grid.style.display = 'grid';
+  grid.style.gridTemplateColumns = 'repeat(7, 1fr)';
+  grid.style.gap = '6px';
+  grid.style.maxWidth = '380px';
+  grid.style.margin = '0 auto';
+
+  for (let i = 1; i <= ultimoDia; i++) {
+    const btn = document.createElement('div');
+    const dataRef = new Date(ano, mes - 1, i);
+    
+    // VERIFICAÇÃO DE DATA PASSADA
+    const isPassado = dataRef < hoje;
+
+    btn.className = 'dia-check d-flex flex-column align-items-center justify-content-center';
+    btn.setAttribute('data-dia', i.toString());
+    
+    if (i === 1) btn.style.gridColumnStart = primeiroDiaMes + 1;
+
+    // ESTILO BASE
+    Object.assign(btn.style, {
+      aspectRatio: '1/1', width: '100%', maxWidth: '42px',
+      border: '1px solid #e2e8f0', borderRadius: '10px',
+      backgroundColor: '#f8fafc', transition: 'all 0.2s', margin: '0 auto'
+    });
+
+    // SE FOR PASSADO: Bloqueia clique e muda aparência
+    if (isPassado) {
+      btn.style.opacity = '0.4';
+      btn.style.cursor = 'not-allowed';
+      btn.style.backgroundColor = '#f1f5f9';
+      btn.classList.add('data-passada'); 
+    } else {
+      btn.style.cursor = 'pointer';
+      // Só adiciona o evento de clique se NÃO for passado
+      btn.onclick = function() {
+        const isSel = this.classList.toggle('selected');
+        this.style.backgroundColor = isSel ? '#22c55e' : '#f8fafc';
+        this.style.color = isSel ? 'white' : 'inherit';
+        this.style.borderColor = isSel ? '#16a34a' : '#e2e8f0';
+      };
+    }
+
+    btn.innerHTML = `
+      <span style="font-size: 0.55rem; font-weight: 600; color: #64748b; pointer-events: none; text-transform: uppercase;">
+        ${diasSemana[dataRef.getDay()]}
+      </span>
+      <span style="font-size: 0.9rem; font-weight: 700; pointer-events: none; margin-top: -2px;">
+        ${i}
+      </span>
+    `;
+
+    grid.appendChild(btn);
+  }
+}
+
+/**
+ * 3. Pinta os dias salvos no Grid (Lê do JSON e do Mês selecionado)
+ */
+function marcarDiasNaEscala() {
+  const grid = document.getElementById('grid_escala_dias');
+  const seletor = document.getElementById('seletor_mes_escala');
+  if (!grid || !seletor) return;
+
+  const mesChave = seletor.value; 
+  let diasParaPintar = [];
+
+  const inputEscalaBruta = document.getElementById('id_temp_escala_bruta'); 
+  if (inputEscalaBruta && inputEscalaBruta.value) {
+    try {
+      const valorRaw = inputEscalaBruta.value;
+      const escalaObj = valorRaw.startsWith('{') ? JSON.parse(valorRaw) : {};
+      
+      const dadosMes = escalaObj[mesChave];
+      diasParaPintar = dadosMes ? String(dadosMes).split(',').map(d => d.trim()) : [];
+
+      // Fallback: Se for o mês atual e a escala for string simples (formato antigo)
+      const hoje = new Date();
+      if (mesChave === `${hoje.getFullYear()}-${hoje.getMonth() + 1}` && !valorRaw.startsWith('{')) {
+        diasParaPintar = valorRaw.split(',').map(d => d.trim());
+      }
+    } catch(e) { console.error("Erro na leitura da escala:", e); }
+  }
+
+  diasParaPintar.forEach(dia => {
+    const btn = grid.querySelector(`[data-dia="${dia}"]`);
+    if (btn) {
+      btn.classList.add('selected');
+      btn.style.backgroundColor = '#22c55e';
+      btn.style.color = 'white';
+      btn.style.borderColor = '#16a34a';
+    }
+  });
+}
+
+/**
+ * 4. Função unificada para Gatilho (onchange no HTML)
+ */
+function gerarEMarcarEscala() {
+  gerarGridEscala();
+  setTimeout(marcarDiasNaEscala, 50);
+}
+
+function mandarPinPeloInput() {
+  // Usei exatamente o ID 'prof_nome' que está no teu input de "Nome Completo"
+  const campoNome = document.getElementById('prof_nome');
+  
+  if (!campoNome || !campoNome.value) {
+    alert("Erro: Por favor, preencha o nome do profissional.");
+    return;
+  }
+
+  const nomeProf = campoNome.value.trim();
+
+  google.script.run
+    .withSuccessHandler(function(url) {
+      if (url.indexOf("Erro") !== -1) {
+        alert(url); // Exibe o erro se não houver PIN na Coluna H
+      } else {
+        window.open(url, '_blank'); // Abre o WhatsApp com a mensagem pronta
+      }
+    })
+    .enviarPinZap(nomeProf);
+}
+/*=================================================================================*/
+
+function carregarExtratoProfissional(nomeForcado) {
+  const tbody = document.getElementById('lista_servicos_prof');
+  const totalEl = document.getElementById('valor_total_extrato'); 
+  const resumoEl = document.getElementById('resumo_extrato'); 
+
+  // Tenta pegar o nome: 1. Do argumento | 2. Da variável global | 3. Do localStorage
+  let nomeAlvo = nomeForcado || (typeof profissionalLogado !== 'undefined' ? profissionalLogado : null);
+
+  console.log("Tentando carregar extrato para:", nomeAlvo);
+
+  if (!nomeAlvo || nomeAlvo === "undefined") {
+    console.error("ERRO: Nenhum nome de profissional encontrado para buscar o extrato.");
+    if(tbody) tbody.innerHTML = '<tr><td colspan="4" class="text-center py-3">Selecione um profissional no painel.</td></tr>';
+    return;
+  }
+
+  // Feedback visual de carregamento
+  if(tbody) tbody.innerHTML = '<tr><td colspan="4" class="text-center py-5"><div class="spinner-border spinner-border-sm text-success"></div></td></tr>';
+
+  google.script.run
+    .withSuccessHandler(function(servicos) {
+      console.log("Servidores retornaram:", servicos);
+      
+      if (!servicos || servicos.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-5 text-muted">Nenhum serviço concluído encontrado.</td></tr>';
+        if(totalEl) totalEl.innerText = "R$ 0,00";
+        if(resumoEl) resumoEl.innerText = "0 serviços";
+        return;
+      }
+
+      let html = "";
+      let somaTotal = 0;
+
+      servicos.forEach(s => {
+        // Tratamento de valor (Sua lógica)
+        let bruto = s.valor.toString().replace(/[R$\s]/g, ""); 
+        let valorNum = 0;
+        if (bruto.includes(",") && bruto.includes(".")) {
+            valorNum = parseFloat(bruto.replace(/\./g, "").replace(",", "."));
+        } else if (bruto.includes(",")) {
+            valorNum = parseFloat(bruto.replace(",", "."));
+        } else {
+            valorNum = parseFloat(bruto) || 0;
+            if (valorNum > 2000) valorNum = valorNum / 100;
+        }
+        somaTotal += valorNum;
+
+        // Montagem da linha usando as classes do seu STYLE
+        html += `
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td class="ps-2 py-2 col-data" style="width: 15%; font-size: 0.7rem;">
+              ${s.data.split('-').reverse().slice(0,2).join('/')}
+            </td>
+            <td class="py-2 col-info" style="width: 30%;">
+              <span class="nome-cliente" style="font-weight: 600;">${s.cliente.toUpperCase()}</span>
+            </td>
+            <td class="py-2 col-info" style="width: 35%;">
+              <span class="nome-servico servico-texto-extrato" style="white-space: normal !important; font-size: 0.7rem;">
+                ${s.servico.toUpperCase()}
+              </span>
+            </td>
+            
+            <td class="pe-3 py-2 text-end col-valor" style="width: 20%; white-space: nowrap;">
+              <strong style="color: #16a34a; font-size: 0.85rem;">
+                ${valorNum.toLocaleString('pt-BR', {minimumFractionDigits: 2})}
+              </strong>
+            </td>
+          </tr>`;
+      });
+
+      tbody.innerHTML = html;
+      if(totalEl) totalEl.innerText = somaTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      if(resumoEl) resumoEl.innerText = servicos.length + (servicos.length === 1 ? " serviço" : " serviços");
+    })
+    .withFailureHandler(function(err) {
+       console.error("Erro no GS:", err);
+       tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger">Erro ao conectar com o servidor.</td></tr>';
+    })
+    .buscarExtratoConcluido(nomeAlvo);
+}
+</script>

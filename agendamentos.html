@@ -1,0 +1,1651 @@
+<script>
+/**
+ * MÓDULO DE AGENDAMENTOS - LÓGICA DE NEGÓCIO (ESTILO GENDO)
+ */
+
+/* --- VARIÁVEIS GLOBAIS --- */
+let equipeGlobal = []; 
+var listaServicosGlobal = listaServicosGlobal || [];
+let profissionalFiltroAtual = "Todos"; 
+let listaProfissionaisGlobal = []; 
+
+// CORREÇÃO AQUI: Apenas declare, não atribua valor agora
+let idAgendamentoAtual = ""; 
+let itensComandaAtual = [];
+
+/* =========================================
+   SISTEMA DE COMANDA - LÓGICA DE CONTROLE
+========================================= */
+
+function abrirComanda(id, nomeCliente, servicoOriginal, valorOriginal) {
+  idAgendamentoAtual = id;
+  
+  google.script.run
+    .withSuccessHandler(function(resposta) {
+      const statusPlanilha = (resposta.status || "").toString().trim();
+      const jaConcluido = (statusPlanilha === "Concluído");
+
+      const acoes = document.getElementById('containerAcoesComanda');
+      const selectPagto = document.getElementById('formaPagamento');
+      const selectServicos = document.getElementById('selectServicosComanda');
+      
+      // Botões do rodapé para ajuste
+      const btnManter = document.getElementById('btnSalvarRascunho');
+      const btnFinalizar = document.getElementById('btnFinalizarComanda');
+
+      if (jaConcluido) {
+        // MODO LEITURA
+        if(acoes) acoes.style.display = 'none';
+        if(selectPagto) {
+          selectPagto.value = resposta.pagamento || "";
+          selectPagto.disabled = true;
+        }
+
+        // DESABILITA BOTÕES DO RODAPÉ
+        if(btnManter) {
+          btnManter.disabled = true;
+          btnManter.style.opacity = "0.5";
+        }
+        if(btnFinalizar) {
+          btnFinalizar.disabled = true;
+          btnFinalizar.style.opacity = "0.5";
+          btnFinalizar.innerText = "CONCLUÍDO";
+        }
+
+        document.getElementById('nomeClienteComanda').innerText = nomeCliente + " (RECEBIDO)";
+        itensComandaAtual = resposta.itens || [];
+        renderizarComanda(true); 
+      } else {
+        // MODO EDIÇÃO
+        if(acoes) acoes.style.display = 'block';
+        if(selectPagto) {
+          selectPagto.disabled = false;
+          selectPagto.value = ""; 
+        }
+
+        // REABILITA BOTÕES DO RODAPÉ
+        if(btnManter) {
+          btnManter.disabled = false;
+          btnManter.style.opacity = "1";
+        }
+        if(btnFinalizar) {
+          btnFinalizar.innerText = "FINALIZAR E RECEBER";
+          // O status 'disabled' do finalizar será definido pela renderizarComanda baseada nos itens
+        }
+
+        document.getElementById('nomeClienteComanda').innerText = nomeCliente;
+        
+        if (resposta.itens && resposta.itens.length > 0) {
+          itensComandaAtual = resposta.itens;
+        } else {
+          let v = valorOriginal.toString().replace("R$", "").trim().replace(/\./g, "").replace(',', '.');
+          itensComandaAtual = [{ 
+            nome: servicoOriginal.toUpperCase(), 
+            preco: parseFloat(v) || 0, 
+            tipo: 'Serviço' 
+          }];
+        }
+        renderizarComanda(false);
+
+        if (selectServicos) {
+          if (typeof listaServicosGlobal !== 'undefined' && listaServicosGlobal.length > 0) {
+            let options = '<option value="" selected disabled>Selecione um serviço...</option>';
+            listaServicosGlobal.forEach(s => {
+              options += `<option value="${s.nome}">${s.nome.toUpperCase()}</option>`;
+            });
+            selectServicos.innerHTML = options;
+          } else {
+            selectServicos.innerHTML = '<option>Carregando serviços do servidor...</option>';
+            google.script.run
+              .withSuccessHandler(function(servicosDoBanco) {
+                let options = '<option value="" selected disabled>Selecione um serviço...</option>';
+                servicosDoBanco.forEach(s => {
+                  options += `<option value="${s.nome}">${s.nome.toUpperCase()}</option>`;
+                });
+                selectServicos.innerHTML = options;
+                listaServicosGlobal = servicosDoBanco;
+              })
+              .buscarServicos();
+          }
+        }
+      }
+      
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalComanda')).show();
+    })
+    .buscarItensComandaSalva(id);
+}
+
+/* =========================================
+   FUNÇÃO PARA CARREGAR OS SERVIÇOS NO SELECT
+   ========================================= */
+function carregarServicosNoSelectComanda() {
+  const select = document.getElementById('selectServicosComanda');
+  if (!select) return;
+
+  if (typeof listaServicosGlobal !== 'undefined' && listaServicosGlobal.length > 0) {
+    let options = '<option value="" selected disabled>Selecione um serviço...</option>';
+    listaServicosGlobal.forEach(s => {
+      options += `<option value="${s.nome}">${s.nome.toUpperCase()}</option>`;
+    });
+    select.innerHTML = options;
+  }
+}
+
+/* --- FUNÇÕES AUXILIARES PARA O SELECT DE SERVIÇOS --- */
+
+function popularSelectServicosComanda() {
+  const select = document.getElementById('selectServicosComanda');
+  if (!select) return;
+
+  // 1. Se a lista global estiver vazia, busca no banco de dados agora mesmo
+  if (!window.listaServicosGlobal || window.listaServicosGlobal.length === 0) {
+    select.innerHTML = '<option value="">Carregando serviços...</option>';
+    
+    google.script.run
+      .withSuccessHandler(function(servicos) {
+        window.listaServicosGlobal = servicos; // Salva na global para a próxima vez
+        popularSelectServicosComanda(); // Chama a si mesma para preencher agora que tem os dados
+      })
+      .buscarServicos(); // Nome da sua função no .gs
+    return;
+  }
+
+  // 2. Com a lista preenchida, gera as opções
+  select.innerHTML = '<option value="">Selecione um serviço...</option>';
+
+  window.listaServicosGlobal.forEach(s => {
+    // Usando as propriedades EXATAS do seu .gs (id, nome, categoria, duracao, preco)
+    const nome = s.nome || "Sem Nome";
+    const preco = s.preco || 0;
+    
+    const opt = document.createElement('option');
+    opt.value = nome;
+    opt.dataset.preco = preco;
+    
+    // Formata o preço para ficar bonito no select
+    const precoFormatado = parseFloat(preco).toLocaleString('pt-br', {
+      style: 'currency', 
+      currency: 'BRL'
+    });
+
+    opt.textContent = `${nome.toUpperCase()} - ${precoFormatado}`;
+    select.appendChild(opt);
+  });
+}
+
+function adicionarServicoPeloSelect() {
+  const select = document.getElementById('selectServicosComanda');
+  const nomeServico = select.value;
+
+  if (!nomeServico) {
+    alert("Selecione um serviço primeiro!");
+    return;
+  }
+
+  // === O SEGREDO ESTÁ AQUI: BUSCAR O PREÇO NA LISTA GLOBAL ===
+  let precoEncontrado = 0;
+  if (typeof listaServicosGlobal !== 'undefined') {
+    const dadosServico = listaServicosGlobal.find(s => s.nome === nomeServico);
+    if (dadosServico) {
+      precoEncontrado = parseFloat(dadosServico.preco) || 0;
+    }
+  }
+
+  // Adiciona ao array da comanda
+  itensComandaAtual.push({
+    nome: nomeServico.toUpperCase(),
+    preco: precoEncontrado,
+    tipo: 'Serviço'
+  });
+
+  // Limpa o select e atualiza a tabela
+  select.value = "";
+  renderizarComanda(false);
+}
+
+function buscarProdutoPeloLeitor(codigo) {
+  if (!codigo) return;
+
+  const feedback = document.getElementById('msgFeedbackLeitor');
+  if(feedback) feedback.style.display = "block";
+
+  google.script.run
+    .withSuccessHandler(function(produto) {
+      if(feedback) feedback.style.display = "none";
+      document.getElementById('codigoBarrasInput').value = ""; // Limpa para o próximo bip
+      document.getElementById('codigoBarrasInput').focus();
+
+      if (produto) {
+        itensComandaAtual.push({ 
+          nome: produto.nome.toUpperCase(), 
+          preco: parseFloat(produto.preco),
+          tipo: 'Produto' 
+        });
+        renderizarComanda();
+      } else {
+        alert("Produto não encontrado no cadastro!");
+      }
+    })
+    .buscarProdutoPorCodigo(codigo); 
+}
+
+// 3. ADICIONAR ITEM MANUAL (Botão +)
+function adicionarItemComandaManual() {
+  const nome = document.getElementById('itemComandaNome').value;
+  const preco = parseFloat(document.getElementById('itemComandaPreco').value);
+  // Opcional: Pegar tempo de um input ou fixar 0 para "Extras"
+  // const tempo = parseInt(document.getElementById('itemComandaTempo').value) || 0;
+
+  if (!nome || isNaN(preco)) {
+    UI.alerta("Informe o nome do item e o valor!");
+    return;
+  }
+
+  itensComandaAtual.push({ 
+    nome: nome.toUpperCase(), 
+    preco: preco,
+    tipo: 'Extra',
+    tempo: 0 // Geralmente 'Extra' (ex: taxa, café) não aumenta o tempo de cadeira
+  });
+  
+  renderizarComanda();
+  document.getElementById('itemComandaNome').value = "";
+  document.getElementById('itemComandaPreco').value = "";
+}
+
+// 4. ATUALIZAR A LISTA NA TELA
+function renderizarComanda(modoLeitura = false) {
+  let html = "";
+  let totalValor = 0;
+  let totalMinutos = 0;
+
+  // Ajusta o cabeçalho da tabela (ID do th da lixeira)
+  const thAcao = document.getElementById('colunaAcaoRemover');
+  if(thAcao) thAcao.style.display = modoLeitura ? "none" : "table-cell";
+
+  itensComandaAtual.forEach((item, index) => {
+    totalValor += item.preco;
+
+    // Busca o tempo para o resumo
+    const servicoInfo = (typeof listaServicosGlobal !== 'undefined') ? 
+          listaServicosGlobal.find(s => s.nome.toUpperCase() === item.nome.toUpperCase()) : null;
+    
+    if (item.tipo === 'Serviço') {
+       // Tenta pegar o tempo do item ou da lista global
+       totalMinutos += parseInt(item.tempo || (servicoInfo ? servicoInfo.duracao : 0)) || 0;
+    }
+
+    html += `
+      <tr>
+        <td class="ps-3">
+          <span class="badge ${item.tipo === 'Produto' ? 'bg-info' : 'bg-secondary'} me-2" style="font-size: 0.6rem;">${item.tipo}</span>
+          ${item.nome}
+        </td>
+        <td class="text-end fw-bold pe-3">R$ ${item.preco.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
+        ${!modoLeitura ? `
+        <td class="text-center">
+            <button class="btn btn-link btn-sm text-danger p-0" onclick="removerItemComanda(${index})">
+              <i class="bi bi-x-circle"></i>
+            </button>
+        </td>` : ''}
+      </tr>`;
+  });
+
+  document.getElementById('listaItensComanda').innerHTML = html;
+  document.getElementById('totalComanda').innerText = "R$ " + totalValor.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+  
+  // Atualiza o tempo no modal
+  const labelTempo = document.getElementById('resumoTempoComanda');
+  if (labelTempo) labelTempo.innerText = totalMinutos + " min";
+}
+
+function removerItemComanda(index) {
+  itensComandaAtual.splice(index, 1);
+  renderizarComanda();
+}
+
+function salvarComandaSemFinalizar() {
+  if (!itensComandaAtual || itensComandaAtual.length === 0) return;
+
+  let duracaoTotal = 0;
+  let valorTotal = 0;
+
+  // Função para garantir que "Corte" seja igual a "corte" ou "Côrte"
+  const padronizar = (t) => t.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+
+  itensComandaAtual.forEach(item => {
+    let tempoDoServico = 0;
+
+    if (item.tipo === 'Serviço') {
+      const nomeNaComanda = padronizar(item.nome);
+
+      // BUSCA DINÂMICA: Procura o nome na sua lista global de serviços
+      const servicoEncontrado = listaServicosGlobal.find(s => padronizar(s.nome) === nomeNaComanda);
+
+      if (servicoEncontrado) {
+        // Pega a duração que está na sua planilha (Coluna D)
+        tempoDoServico = parseInt(servicoEncontrado.duracao || servicoEncontrado.tempo) || 30;
+      } else {
+        // Se não encontrar na lista, tenta usar o que já veio no item ou 30 de segurança
+        tempoDoServico = parseInt(item.duracao || item.tempo) || 30;
+      }
+    }
+
+    // Atualiza o item individual e soma ao total
+    item.duracao = tempoDoServico;
+    item.tempo = tempoDoServico;
+    duracaoTotal += tempoDoServico;
+    valorTotal += (parseFloat(item.preco) || 0);
+  });
+
+  console.log("📊 RESUMO DA SOMA:");
+  console.log("Serviços:", itensComandaAtual.map(i => i.nome + " (" + i.duracao + "min)"));
+  console.log("🚀 TOTAL CALCULADO PARA A TIMELINE:", duracaoTotal);
+
+  // Envia para o .gs gravar nas colunas G e H
+  google.script.run
+    .withSuccessHandler(() => {
+      google.script.run.withSuccessHandler(() => {
+        bootstrap.Modal.getInstance(document.getElementById('modalComanda'))?.hide();
+        if(typeof carregarAgendamentos === "function") carregarAgendamentos();
+        UI.sucesso("Agenda atualizada para " + duracaoTotal + " minutos.");
+      }).salvarComandaTemporaria({
+        idAgendamento: idAgendamentoAtual, 
+        itens: itensComandaAtual, 
+        duracaoTotal: duracaoTotal
+      });
+    })
+    .atualizarDuracaoAgendamento(idAgendamentoAtual, duracaoTotal, valorTotal);
+}
+/* =========================================
+   FINALIZAR COMANDA - PADRÃO PREMIUM MR SALÃO
+========================================= */
+
+function finalizarComanda(event) {
+  // 1. Previne comportamento padrão e verifica itens
+  if (event) event.preventDefault();
+
+  if (!itensComandaAtual || itensComandaAtual.length === 0) {
+    UI.alerta("A comanda está vazia! Adicione um serviço ou produto antes de finalizar.");
+    return;
+  }
+
+  // 2. Captura o botão pelo ID fixo para controle de estado
+  const btn = document.getElementById('btnFinalizarComanda');
+  if (!btn) return;
+
+  const textoOriginal = btn.innerHTML;
+
+  // 3. Estado de carregamento visual no botão
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processando...';
+
+  // --- NOVO: CÁLCULO DE TOTAL E DURAÇÃO ---
+  let totalFinanceiro = 0;
+  let duracaoTotalMinutos = 0;
+
+  itensComandaAtual.forEach(item => {
+    // Soma o valor
+    const v = parseFloat(item.preco);
+    totalFinanceiro += (isNaN(v) ? 0 : v);
+
+    // Soma a duração (Busca na lista global de serviços pelo nome)
+    if (item.tipo !== 'Produto') { // Apenas serviços esticam a timeline
+      const servicoInfo = listaServicosGlobal.find(s => s.nome.toUpperCase() === item.nome.toUpperCase());
+      // Ajuste: Busca por .tempo ou .duracao dependendo de como está vindo da sua lista
+      const tempoEncontrado = servicoInfo ? (parseInt(servicoInfo.tempo || servicoInfo.duracao) || 0) : 0;
+      duracaoTotalMinutos += tempoEncontrado;
+    }
+  });
+  
+  // 5. Preparação dos dados para o servidor
+  const dadosParaEnvio = {
+    idAgendamento: idAgendamentoAtual,
+    cliente: document.getElementById('nomeClienteComanda').innerText.replace(" (RECEBIDO)", "").trim(),
+    itens: itensComandaAtual,
+    total: totalFinanceiro,
+    duracaoTotal: duracaoTotalMinutos, // ENVIANDO PARA A COLUNA H
+    pagamento: document.getElementById('formaPagamento').value
+  };
+
+  // 6. Comunicação com o Google Apps Script 
+  // IMPORTANTE: Chamando 'processarFechamentoComanda' para que o financeiro e a agenda atualizem juntos
+  google.script.run
+    .withSuccessHandler(function() {
+      // Sucesso: Reseta o botão e fecha o modal da comanda
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+      
+      const modalComandaElem = document.getElementById('modalComanda');
+      const modalComandaBS = bootstrap.Modal.getInstance(modalComandaElem);
+      if(modalComandaBS) modalComandaBS.hide();
+      
+      UI.sucesso("Atendimento finalizado com sucesso! A timeline foi atualizada.");
+      
+      // Atualiza a timeline (Gendo Style) - Agora o bloco virá com a nova altura
+      if(typeof carregarAgendamentos === "function") carregarAgendamentos(); 
+    })
+    .withFailureHandler(function(err) {
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+      UI.erro("Não foi possível finalizar a comanda: " + err);
+    })
+    .processarFechamentoComanda(dadosParaEnvio); 
+}
+
+function validarFormaPagamento() {
+  const select = document.getElementById('formaPagamento');
+  const btnFinalizar = document.getElementById('btnFinalizarComanda');
+  
+  // Habilita o botão se houver um valor selecionado
+  btnFinalizar.disabled = (select.value === "");
+}
+
+
+function atualizarLinhaTempoReal() {
+  // 1. Remove a linha anterior usando a classe correta
+  const linhaAntiga = document.querySelector('.linha-agora');
+  if (linhaAntiga) linhaAntiga.remove();
+
+  const agora = new Date();
+  const hora = agora.getHours();
+  const minutos = agora.getMinutes();
+  
+  const horaBase = 8;     // Hora que sua agenda começa
+  const alturaHora = 60;  // 1 hora = 60px (conforme seu --hour-height)
+
+  // Só mostra a linha se estiver dentro do horário de atendimento (8h às 20h)
+  if (hora >= horaBase && hora <= 20) {
+    // Cálculo: (Horas passadas * 60px) + minutos atuais
+    const topPos = ((hora - horaBase) * alturaHora) + minutos;
+
+    const linha = document.createElement('div');
+    linha.className = 'linha-agora';
+    
+    // AJUSTES DE POSICIONAMENTO:
+    // top: topPos + 50px (os 50px são do cabeçalho onde ficam os nomes dos profissionais)
+    // left: 60px (exatamente a largura da sua gendo-time-column atualizada)
+    linha.style.cssText = `
+      position: absolute;
+      top: ${topPos + 50}px;
+      left: 60px; 
+      right: 0;
+      height: 2px;
+      background: #ef4444;
+      z-index: 99;
+      pointer-events: none;
+    `;
+
+    // A "bolinha" indicadora que fica em cima do traço
+    linha.innerHTML = `
+      <div style="width: 10px; height: 10px; background: #ef4444; border-radius: 50%; 
+                  position: absolute; left: -5px; top: -4px; box-shadow: 0 0 5px rgba(239,68,68,0.5);">
+      </div>
+    `;
+
+    // Tenta encontrar o container da grade (id que usamos no HTML anterior)
+    const grid = document.getElementById('corpoTabelaAgendamentos') || document.querySelector('.gendo-grid-wrapper');
+    
+    if(grid) {
+      grid.appendChild(linha);
+    }
+  }
+}
+
+// Inicia o contador
+setInterval(atualizarLinhaTempoReal, 60000);
+// Executa imediatamente ao carregar
+setTimeout(atualizarLinhaTempoReal, 1000);
+
+document.addEventListener('DOMContentLoaded', function() {
+  // Pega a data de hoje sem erro de fuso
+  const agora = new Date();
+  const hojeStr = agora.getFullYear() + "-" + 
+                  String(agora.getMonth() + 1).padStart(2, '0') + "-" + 
+                  String(agora.getDate()).padStart(2, '0');
+
+  const filtroData = document.getElementById('filtroData');
+  if(filtroData) filtroData.value = hojeStr;
+
+  if (typeof flatpickr !== "undefined") {
+    flatpickr("#calendarioInline", {
+      inline: true,
+      dateFormat: "Y-m-d",
+      defaultDate: hojeStr,
+      disableMobile: true,
+      locale: {
+        firstDayOfWeek: 0, // 0 garante que Domingo (hoje dia 8) seja o primeiro dia da coluna
+        weekdays: {
+          shorthand: ["D", "S", "T", "Q", "Q", "S", "S"],
+          longhand: ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
+        },
+        months: {
+          shorthand: ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"],
+          longhand: ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+        }
+      },
+      onChange: function(selectedDates, dateStr) {
+        if(filtroData) {
+          filtroData.value = dateStr;
+          carregarAgendamentos();
+        }
+      }
+    });
+  }
+
+  carregarFiltroProfissionais();
+  setTimeout(() => carregarAgendamentos(), 500);
+});
+
+/* =========================================
+   1. CARREGAMENTO INICIAL (DADOS E LISTAS)
+========================================= */
+function carregarTudoAgendamentos() {
+  google.script.run
+    .withSuccessHandler(function(dados) {
+      const selCli = document.getElementById('age_cliente');
+      if(selCli) selCli.innerHTML = '<option value="" disabled selected>Selecionar Cliente...</option>' + 
+        dados.clientes.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      const selProf = document.getElementById('age_profissional');
+      if(selProf) selProf.innerHTML = '<option value="" disabled selected>Selecionar Profissional...</option>' + 
+        dados.profissionais.map(p => `<option value="${p}">${p}</option>`).join('');
+
+      listaServicosGlobal = dados.servicos;
+      const selServ = document.getElementById('age_servico');
+      if(selServ) selServ.innerHTML = '<option value="" disabled selected>Selecionar Serviço...</option>' + 
+        dados.servicos.map(s => `<option value="${s.nome}">${s.nome}</option>`).join('');
+      
+      carregarAgendamentos(); 
+    })
+    .withFailureHandler(err => {
+      console.error(err);
+      UI.erro("Erro crítico ao carregar listas.");
+    })
+    .buscarDadosParaAgendamento();
+}
+
+/* =========================================
+   2. INTERAÇÃO: PREÇO E TEMPO AUTOMÁTICOS
+========================================= */
+function adicionarServicoNaComanda(nome) {
+  const limpar = (t) => t.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+  const sInfo = listaServicosGlobal.find(s => limpar(s.nome) === limpar(nome));
+  
+  let tempo = 30;
+  if (sInfo) tempo = parseInt(sInfo.duracao) || 30;
+  else if (limpar(nome).includes("DEGRADE")) tempo = 60;
+  else if (limpar(nome).includes("SIMPLES")) tempo = 45;
+
+  itensComandaAtual.push({
+    nome: nome,
+    tipo: 'Serviço',
+    tempo: tempo,
+    duracao: tempo,
+    preco: sInfo ? parseFloat(sInfo.preco) : 0
+  });
+  
+  console.log(`✅ Item: ${nome} | Tempo: ${tempo}min`);
+  if(typeof renderizarComanda === "function") renderizarComanda();
+}
+
+/* =========================================
+   3. RENDERIZAÇÃO TIMELINE (GENDO STYLE) - VERSÃO COMPLETA
+   ========================================= */
+function carregarAgendamentos(dataIso, profissionaisFiltrados) {
+  const containerTimeline = document.getElementById('corpoTabelaAgendamentos');
+  if(!containerTimeline) return;
+
+  const agoraData = new Date();
+  const fusoBrasilia = new Date(agoraData.getTime() - (agoraData.getTimezoneOffset() * 60000));
+  const hojeLocal = fusoBrasilia.toISOString().split('T')[0];
+
+  const filtroInput = document.getElementById('filtroData') || document.getElementById('age_data');
+  const dataFiltro = dataIso || (filtroInput && filtroInput.value) || hojeLocal;
+  
+  google.script.run
+    .withSuccessHandler(function(config) {
+      const horaBase = parseInt(config.agendaInicio.split(':')[0]) || 8;
+      const horaFim = parseInt(config.agendaFim.split(':')[0]) || 20;
+      const intervalo = parseInt(config.agendaIntervalo) || 30;
+
+      google.script.run
+        .withSuccessHandler(function(lista) {
+          const listaSegura = lista || [];
+          let filtrados = listaSegura.filter(a => a && a.data === dataFiltro);
+
+          const partes = dataFiltro.split('-');
+          const mesChave = `${partes[0]}-${parseInt(partes[1], 10)}`; 
+          const diaEscolhido = parseInt(partes[2], 10).toString();
+
+          let profissionais = [];
+          if (typeof equipeGlobal !== 'undefined' && equipeGlobal.length > 0) {
+            profissionais = equipeGlobal.filter(p => {
+              if (!p.escala) return false;
+              try {
+                let estaNaEscala = false;
+                if (typeof p.escala === 'string' && p.escala.trim().startsWith('{')) {
+                  const escalaObj = JSON.parse(p.escala);
+                  estaNaEscala = String(escalaObj[mesChave]).replace(/\s/g, '').split(',').includes(diaEscolhido);
+                } else {
+                   estaNaEscala = String(p.escala).replace(/\s/g, '').split(',').includes(diaEscolhido);
+                }
+                return estaNaEscala && p.status !== "Folga"; 
+              } catch (e) { return false; }
+            }).map(p => p.nome);
+          }
+
+          const alturaHora = 60; 
+          const alturaCabecalho = 50; 
+
+          let html = `<div id="gendo-timeline-wrapper" class="gendo-grid-container d-flex w-100" style="background: white; border-radius: 8px; position: relative; overflow-x: auto; min-height: 400px;">`;
+          
+          if (dataFiltro === hojeLocal) {
+            html += `<div id="timeline-now-line" style="position: absolute; left: 65px; right: 0; height: 2px; background: #ff0000; z-index: 100; pointer-events: none; display: none;">
+                        <div style="position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; background: #ff0000; border-radius: 50%;"></div>
+                     </div>`;
+          }
+
+          html += `<div class="gendo-time-column" style="width: 65px; flex-shrink: 0; background: #fdfdfd; border-right: 1px solid #eee; position: sticky; left: 0; z-index: 40;">`;
+          html += `<div style="height: ${alturaCabecalho}px; border-bottom: 2px solid #edf2f7;"></div>`;
+          for(let h=horaBase; h<=horaFim; h++) {
+            html += `<div style="height: ${alturaHora}px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: flex-start; justify-content: center; padding-top: 4px;"><span style="font-size: 11px; font-weight: 700; color: #94a3b8;">${h}:00</span></div>`;
+          }
+          html += `</div>`;
+
+          profissionais.forEach((prof, index) => {
+            const paletaCores = ['#E3F2FD', '#F1F8E9', '#FFF3E0', '#F3E5F5', '#E0F2F1', '#FFFDE7', '#FCE4EC'];
+            const corBase = paletaCores[index % paletaCores.length];
+            const profDados = equipeGlobal.find(p => p.nome === prof);
+            
+            html += `
+              <div class="gendo-prof-column flex-grow-1 border-end position-relative" style="min-width: 200px;">
+                <div class="prof-header" style="height: ${alturaCabecalho}px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.75rem; border-bottom: 2px solid #edf2f7; background: ${corBase}; position: sticky; top: 0; z-index: 20;">
+                  ${prof.toUpperCase()}
+                </div>
+                <div class="slots-container" id="slots-${prof.replace(/\s+/g, '')}" onclick="cliqueDiretoNaTimeline(event, '${prof}')" 
+                    style="height: ${(horaFim - horaBase + 1) * alturaHora}px; position: relative; background-color: ${corBase}05;">`;
+
+              if (dataFiltro === hojeLocal && profDados && (profDados.status === "Pausa Almoço" || profDados.status === "Agenda Fechada")) {
+                const hAt = agoraData.getHours();
+                const mAt = agoraData.getMinutes();
+                if (hAt >= horaBase && hAt <= horaFim) {
+                  const topB = ((hAt - horaBase) * alturaHora) + mAt;
+                  const corB = profDados.status === "Pausa Almoço" ? "#ffc107" : "#dc3545";
+                  html += `<div style="top: ${topB}px; height: ${((horaFim + 1) - hAt) * alturaHora}px; position: absolute; left: 0; right: 0; z-index: 10; background: repeating-linear-gradient(45deg, ${corB}10, ${corB}10 10px, ${corB}20 10px, ${corB}20 20px); border-top: 2px dashed ${corB}; display: flex; justify-content: center; padding-top: 5px; pointer-events: none;"><span style="background: ${corB}; color: white; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: bold; height: fit-content;">${profDados.status.toUpperCase()}</span></div>`;
+                }
+              }
+
+              // ... dentro do profissionais.forEach ...
+              const agendsProf = filtrados.filter(a => a.profissional === prof);
+              agendsProf.forEach(a => {
+                const p = a.hora.split(':');
+                const hInicio = parseInt(p[0]);
+                const mInicio = parseInt(p[1] || 0);
+                const top = ((hInicio - horaBase) * alturaHora) + mInicio;
+                const duracaoMinutos = parseInt(String(a.duracao).replace(/\D/g, "")) || intervalo;
+                const alt = duracaoMinutos;
+
+                // AJUSTE AQUI: Identifica se o status é concluído de forma mais robusta
+                const statusLimpo = (a.status || "").toLowerCase().trim();
+                const concl = statusLimpo.includes("concluido") || statusLimpo.includes("concluído") || statusLimpo === "pago";
+
+                // Cálculo da hora de término
+                let totalMinutosInicio = (hInicio * 60) + mInicio;
+                let totalMinutosFim = totalMinutosInicio + duracaoMinutos;
+                let hFimCalculada = Math.floor(totalMinutosFim / 60);
+                let mFimCalculada = totalMinutosFim % 60;
+                let horaFimFormatada = hFimCalculada + ":" + (mFimCalculada < 10 ? '0' + mFimCalculada : mFimCalculada);
+                
+                html += `
+                <div class="card-gendo" onclick="event.stopPropagation(); editarAgendamento('${a.id}')" 
+                    style="top: ${top}px; height: ${alt}px; position: absolute; left: 4px; right: 4px; z-index: 15; border-radius: 6px; 
+                    border-left: 5px solid ${concl ? '#28a745' : '#0d6efd'}; 
+                    background-color: ${concl ? '#d4edda' : '#e3f2fd'}; 
+                    padding: 4px 8px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.1); color: ${concl ? '#155724' : '#333'}; overflow: hidden;">
+                  
+                  <div onclick="event.stopPropagation(); abrirComanda('${a.id}', '${a.cliente}', '${a.servico}', '${a.valor}')" 
+                      style="position: absolute; top: 5px; right: 5px; background: white; border-radius: 4px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.2); z-index: 30;">
+                    <i class="bi bi-receipt text-dark" style="font-size: 12px;"></i>
+                  </div>
+
+                  <div style="font-size: 0.6rem; font-weight: 800; opacity: 0.8;">${a.hora} / ${horaFimFormatada} <span style="margin-left:5px; font-weight:400;">(Total: ${duracaoMinutos} min)</span></div>
+                  
+                  <div style="font-size: 0.75rem; font-weight: 900; line-height: 1.1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px;">
+                    ${concl ? '✅ ' : ''}${a.cliente}
+                  </div>
+
+                  <div style="font-size: 0.65rem; font-weight: 600; color: ${concl ? '#155724' : '#475569'}; line-height: 1.2; white-space: normal; word-wrap: break-word;">
+                    ${a.servico || ''}
+                  </div>
+
+                </div>`;
+              });
+
+              html += `</div></div>`;
+          });
+
+          html += `</div>`;
+          containerTimeline.innerHTML = html;
+
+          if (dataFiltro === hojeLocal) {
+              const atualizarLinha = () => {
+                  const line = document.getElementById('timeline-now-line');
+                  if (!line) return;
+                  const agora = new Date();
+                  const h = agora.getHours();
+                  const m = agora.getMinutes();
+                  
+                  if (h >= horaBase && h <= horaFim) {
+                      const topPos = alturaCabecalho + ((h - horaBase) * alturaHora) + m;
+                      line.style.top = topPos + "px";
+                      line.style.display = "block";
+                  } else {
+                      line.style.display = "none";
+                  }
+              };
+              atualizarLinha();
+              setInterval(atualizarLinha, 60000);
+          }
+        })
+        .buscarAgendamentos();
+    })
+    .buscarConfiguracoesServidor();
+}
+
+/* =========================================
+   4. EDIÇÃO E EXCLUSÃO
+========================================= */
+function editarAgendamento(id) {
+  const modalElement = document.getElementById('modalAgendamento');
+  const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+  
+  google.script.run
+    .withSuccessHandler(function(a) {
+      if (!a) return;
+      document.getElementById('idAge').value = a.id || "";
+      document.getElementById('age_cliente').value = a.cliente || "";
+      document.getElementById('age_profissional').value = a.profissional || "";
+      document.getElementById('age_servico').value = a.servico || "";
+      document.getElementById('age_data').value = a.data || "";
+      document.getElementById('age_hora').value = a.hora || "";
+      document.getElementById('age_status').value = a.status || "Agendado";
+      document.getElementById('age_obs').value = a.obs || "";
+      document.getElementById('resumoTempo').innerText = (a.duracao || "--") + " min";
+      document.getElementById('resumoPreco').innerText = "R$ " + (a.valor || "0,00");
+
+      const estaConcluido = (a.status === 'Concluído');
+      const btnSalvar = document.getElementById('btnSalvarAge');
+      const btnExcluir = document.getElementById('btnExcluirAge');
+
+      if (estaConcluido) {
+        ['age_cliente','age_servico','age_profissional','age_data','age_hora','age_status','age_obs'].forEach(id => {
+          const el = document.getElementById(id);
+          if(el) el.disabled = true;
+        });
+        if (btnSalvar) btnSalvar.style.display = 'none';
+        if (btnExcluir) btnExcluir.style.display = 'none';
+        document.getElementById('tituloModalAge').innerHTML = '<i class="bi bi-shield-check me-2 text-success"></i>Atendimento Finalizado (Consulta)';
+      } else {
+        document.getElementById('age_cliente').disabled = true;
+        document.getElementById('age_servico').disabled = true;
+        document.getElementById('age_profissional').disabled = true;
+        document.getElementById('age_data').disabled = false;
+        document.getElementById('age_hora').disabled = false;
+        document.getElementById('age_status').disabled = false;
+        document.getElementById('age_obs').disabled = false;
+
+        if (btnSalvar) {
+          btnSalvar.style.display = 'block';
+          btnSalvar.innerText = "ATUALIZAR AGENDAMENTO";
+        }
+        if (btnExcluir) btnExcluir.style.display = 'block';
+        document.getElementById('tituloModalAge').innerHTML = '<i class="bi bi-pencil-square me-2 text-primary"></i>Visualizar/Editar Status';
+      }
+      modal.show();
+    })
+    .buscarAgendamentoPorId(id);
+}
+
+function confirmarExclusao(id) {
+  // Se o 'id' veio vazio pelo parâmetro, tentamos pegar do campo do formulário
+  if (!id) {
+    id = document.getElementById('idAge').value;
+  }
+
+  // Se mesmo assim continuar vazio, avisamos o usuário antes de chamar o servidor
+  if (!id) {
+    UI.alerta("Erro: Não foi possível identificar o ID deste agendamento.");
+    return;
+  }
+
+  const modalEdicaoEl = document.getElementById('modalAgendamento');
+  const modalEdicao = bootstrap.Modal.getInstance(modalEdicaoEl);
+
+  if (modalEdicao) {
+    modalEdicao.hide();
+  }
+
+  UI.confirmar("Deseja realmente cancelar este agendamento?", function() {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res.sucesso) {
+          if (typeof carregarAgendamentos === "function") {
+            carregarAgendamentos();
+          }
+          UI.delete(res.msg);
+        } else {
+          UI.alerta("Atenção: " + res.msg);
+        }
+      })
+      .withFailureHandler(err => {
+        UI.erro("Erro técnico: " + err);
+      })
+      .excluirAgendamento(id);
+  });
+}
+
+function excluirAgeBtn(id) {
+  UI.confirmar("Deseja cancelar este agendamento?", function() {
+    google.script.run.withSuccessHandler(res => {
+        carregarAgendamentos();
+        UI.delete(res.msg);
+    }).excluirAgendamento(id);
+  });
+}
+
+/* =========================================
+   5. SALVAMENTO (COM FILTRO DE CATEGORIA)
+========================================= */
+
+function prepararNovoAgendamento() {
+  const dataSelecionada = document.getElementById('filtroData').value;
+  const hoje = new Date().toISOString().split('T')[0];
+
+  if (dataSelecionada < hoje) {
+    UI.alerta("Não é possível realizar agendamentos em datas retroativas.");
+    return; 
+  }
+
+  const modalElement = document.getElementById('modalAgendamento');
+  const btnSalvar = document.getElementById('btnSalvarAge');
+  
+  document.getElementById('formAgendamento').reset();
+  document.getElementById('idAge').value = "";
+  
+  document.getElementById('age_cliente').disabled = false;
+  document.getElementById('age_servico').disabled = false;
+  document.getElementById('age_profissional').disabled = false;
+  document.getElementById('resumoPreco').innerText = "R$ 0,00";
+  document.getElementById('resumoTempo').innerText = "-- min";
+  document.getElementById('age_data').value = document.getElementById('filtroData').value;
+  
+  // BLOQUEIO VISUAL NO CALENDÁRIO DO MODAL
+  document.getElementById('age_data').setAttribute('min', hoje);
+
+  document.getElementById('btnSalvarAge').innerText = "CONFIRMAR AGENDAMENTO";
+  document.getElementById('tituloModalAge').innerHTML = '<i class="bi bi-calendar-plus me-2 text-primary"></i>Reservar Horário';
+  
+  document.getElementById('age_cliente').innerHTML = '<option>Atualizando lista...</option>';
+  document.getElementById('age_profissional').innerHTML = '<option>Atualizando lista...</option>';
+  document.getElementById('age_servico').innerHTML = '<option>Aguardando profissional...</option>';
+  btnSalvar.disabled = true; 
+
+  google.script.run
+    .withSuccessHandler(function(dados) {
+      const selCli = document.getElementById('age_cliente');
+      selCli.innerHTML = '<option value="" disabled selected>Selecionar Cliente...</option>' + 
+        dados.clientes.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      listaServicosGlobal = dados.servicos;
+      
+      listaProfissionaisGlobal = dados.profissionais.map(p => {
+        if (typeof p === 'string') return { nome: p, categoria: "" }; 
+        return p; 
+      });
+
+      const selProf = document.getElementById('age_profissional');
+      selProf.innerHTML = '<option value="" disabled selected>Selecionar Profissional...</option>' + 
+        listaProfissionaisGlobal.map(p => `<option value="${p.nome}">${p.nome}</option>`).join('');
+
+      btnSalvar.disabled = false; 
+    })
+    .buscarDadosParaAgendamento();
+
+  bootstrap.Modal.getOrCreateInstance(modalElement).show();
+}
+
+document.getElementById('formAgendamento').addEventListener('submit', function(e) {
+  e.preventDefault();
+
+  // --- NOVA VALIDAÇÃO RIGOROSA DE HORÁRIO ---
+  const idAtual = document.getElementById('idAge').value;
+  const dataDigitada = document.getElementById('age_data').value;
+  const horaRaw = document.getElementById('age_hora').value;
+  
+  const agora = new Date();
+  const hojeTexto = agora.toISOString().split('T')[0];
+  const horaAtualMinutos = (agora.getHours() * 60) + agora.getMinutes();
+
+  if (!idAtual) { // Só valida se for um NOVO agendamento
+    // 1. Valida Data
+    if (dataDigitada < hojeTexto) {
+      UI.alerta("Data inválida. Escolha hoje ou uma data futura.");
+      return;
+    }
+    // 2. Valida Hora (Tolerância Zero)
+    if (dataDigitada === hojeTexto) {
+       const [h, m] = horaRaw.split(':').map(Number);
+       const horaDigitadaMinutos = (h * 60) + m;
+       if (horaAtualMinutos > horaDigitadaMinutos) {
+         UI.alerta(`O horário ${horaRaw} já passou. Escolha um horário futuro.`);
+         return;
+       }
+    }
+  }
+  // ------------------------------------------
+
+  const btn = document.getElementById('btnSalvarAge');
+  const originalHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+  const horaLimpa = horaRaw.split(':').slice(0, 2).join(':');
+
+  const dados = {
+    id:           idAtual,
+    cliente:      document.getElementById('age_cliente').value,
+    servico:      document.getElementById('age_servico').value,
+    profissional: document.getElementById('age_profissional').value,
+    data:         dataDigitada,
+    hora:         horaLimpa,
+    valor:        document.getElementById('resumoPreco').innerText.replace('R$ ', '').trim(),
+    duracao:      document.getElementById('resumoTempo').innerText.replace(' min', '').trim(),
+    status:       document.getElementById('age_status').value,
+    obs:          document.getElementById('age_obs').value 
+  };
+
+  google.script.run
+    .withSuccessHandler(res => {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+      if(res.sucesso) {
+        const mod = bootstrap.Modal.getInstance(document.getElementById('modalAgendamento'));
+        if(mod) mod.hide();
+        carregarAgendamentos();
+        UI.sucesso(res.msg);
+      } else {
+        UI.erro(res.msg);
+      }
+    })
+    .withFailureHandler(err => {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+      UI.erro("Erro ao salvar: " + err);
+    })
+    .salvarAgendamento(dados);
+});
+
+
+
+function cliqueDiretoNaTimeline(event, profissional) {
+  if (event.target !== event.currentTarget) return;
+
+  const rect = event.currentTarget.getBoundingClientRect();
+  const y = event.clientY - rect.top;
+  const horaBase = 8;
+  
+  // 1. CÁLCULO DO HORÁRIO CLICADO
+  const totalMinutosClicados = Math.floor(y); 
+  const horasClicadas = Math.floor(totalMinutosClicados / 60) + horaBase;
+  const minutosClicados = Math.floor((totalMinutosClicados % 60) / 15) * 15;
+  
+  // Ex: Se clicou no slot das 10:15, o valor será 615 minutos
+  const horaClicadaEmMinutos = (horasClicadas * 60) + minutosClicados;
+  const horaFormatada = String(horasClicadas).padStart(2, '0') + ":" + String(minutosClicados).padStart(2, '0');
+
+  // 2. DATA E HORA ATUAL EXATA
+  const agora = new Date();
+  const hojeTexto = agora.toISOString().split('T')[0]; 
+  const horaAtualEmMinutos = (agora.getHours() * 60) + agora.getMinutes();
+
+  // 3. DATA SELECIONADA NO FILTRO
+  const campoData = document.getElementById('filtroData') || document.getElementById('age_data');
+  if (!campoData) return;
+  const dataSelecionada = campoData.value; 
+
+  // --- VALIDAÇÃO RIGOROSA ---
+
+  // Bloqueio de Dias Passados
+  if (dataSelecionada < hojeTexto) {
+    UI.alerta("Não é possível agendar em datas passadas.");
+    return;
+  }
+
+  // Bloqueio de Horas Passadas (Se for hoje, não permite nem 1 minuto de atraso)
+  // Se a hora atual (10:19) for maior que o início do slot (10:15), bloqueia.
+  if (dataSelecionada === hojeTexto && horaAtualEmMinutos > horaClicadaEmMinutos) {
+    UI.alerta(`O horário ${horaFormatada} já passou ou está em andamento.`);
+    return;
+  }
+
+  // --- EXECUÇÃO ---
+  
+  // Feedback visual
+  const ripple = document.createElement('div');
+  ripple.style.cssText = `
+    position: absolute; 
+    top: ${Math.floor(y / 15) * 15}px; 
+    left: 0; right: 0; height: 15px; 
+    background: rgba(0, 123, 255, 0.2); 
+    pointer-events: none; z-index: 50;
+  `;
+  event.currentTarget.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 250);
+
+  if (typeof abrirAgendamentoDireto === "function") {
+    abrirAgendamentoDireto(profissional, horaFormatada);
+  }
+}
+
+
+
+function abrirAgendamentoDireto(profissional, hora) {
+  // O prepararNovoAgendamento já tem a trava de data que fizemos antes
+  prepararNovoAgendamento(); 
+  
+  let tentativas = 0;
+  const monitorarCarregamento = setInterval(() => {
+    const selProf = document.getElementById('age_profissional');
+    const inputHora = document.getElementById('age_hora');
+    
+    if (selProf && selProf.options.length > 1) {
+      selProf.value = profissional;
+      
+      // Garante que o input de hora receba o valor clicado
+      if(inputHora) inputHora.value = hora; 
+      
+      if (typeof filtrarServicosPorProfissional === "function") {
+        filtrarServicosPorProfissional();
+      }
+      
+      clearInterval(monitorarCarregamento);
+    }
+    
+    if (tentativas > 50) clearInterval(monitorarCarregamento);
+    tentativas++;
+  }, 100); 
+}
+
+// Adicione o parâmetro 'dataEscolhida'
+function carregarFiltroProfissionais(dataIso) {
+  const container = document.getElementById('listaFiltroProfissionais');
+  if (!container) return;
+
+  // 1. Identifica a data escolhida
+  const dataFinal = dataIso || document.getElementById('age_data')?.value || new Date().toISOString().split('T')[0];
+  
+  // 2. Extrai detalhes da data para o filtro de escala
+  const partes = dataFinal.split('-');
+  const anoEscolhido = partes[0];
+  const mesEscolhido = parseInt(partes[1], 10);
+  const diaEscolhido = parseInt(partes[2], 10).toString();
+  const mesChave = `${anoEscolhido}-${mesEscolhido}`;
+
+  // REMOVIDO: qualquer innerHTML de spinner para evitar o "piscar" ou carregamento visual
+  
+  google.script.run
+    .withSuccessHandler(function(equipe) {
+      if (!equipe) return;
+      equipeGlobal = equipe; 
+
+      const filtrados = equipe.filter(p => {
+        if (!p.escala) return false;
+        try {
+          // Lógica de JSON para Escala
+          if (typeof p.escala === 'string' && p.escala.trim().startsWith('{')) {
+            const escalaObj = JSON.parse(p.escala);
+            const diasDoMes = escalaObj[mesChave]; 
+            if (!diasDoMes) return false;
+            const listaDias = String(diasDoMes).replace(/\s/g, '').split(',');
+            return listaDias.includes(diaEscolhido);
+          } 
+          
+          // Lógica Legada (Mês atual)
+          const hoje = new Date();
+          if (mesChave === `${hoje.getFullYear()}-${hoje.getMonth() + 1}`) {
+            const listaDiasLegado = String(p.escala).replace(/\s/g, '').split(',');
+            return listaDiasLegado.includes(diaEscolhido);
+          }
+        } catch (e) {
+          console.error("Erro na escala:", p.nome, e);
+          return false;
+        }
+        return false;
+      });
+
+      let html = '';
+      const t = Date.now(); // Cache Buster para fotos sempre novas
+
+      if (filtrados.length > 0) {
+        filtrados.forEach(p => {
+          const cores = { 
+            'Agenda aberto': 'bg-success', 
+            'Pausa Almoço': 'bg-warning', 
+            'Folga': 'bg-primary', 
+            'Agenda Fechada': 'bg-danger' 
+          };
+          const corStatus = cores[p.status] || 'bg-secondary';
+          
+          // Foto com tratamento de Cache (Celular vs PC)
+          let fotoHtml = '';
+          if (p.foto && p.foto.length > 10) {
+            let urlFoto = p.foto;
+            if (!urlFoto.startsWith("data:image")) {
+               let urlLimpa = urlFoto.split(/[?&]t=/)[0]; 
+               urlFoto = urlLimpa + (urlLimpa.includes("?") ? "&" : "?") + "t=" + t;
+            }
+            fotoHtml = `<img src="${urlFoto}" style="width:35px; height:35px; border-radius:50%; object-fit:cover; margin-right:8px;">`;
+          } else {
+            fotoHtml = `<div style="width:35px; height:35px; border-radius:50%; background:#6c757d; color:white; display:flex; align-items:center; justify-content:center; font-size:12px; margin-right:8px;">${p.nome.charAt(0)}</div>`;
+          }
+
+          html += `
+            <div class="btn btn-sm btn-light w-100 text-start mb-2 border-0 shadow-sm d-flex align-items-center p-2" onclick="abrirStatusProfissional('${p.nome}')"> 
+              <div class="position-relative">
+                ${fotoHtml}
+                <span class="position-absolute bottom-0 end-0 p-1 ${corStatus} border border-light rounded-circle" style="transform: translate(-20%, -20%);"></span>
+              </div>
+              <div style="line-height: 1.2; margin-left: 8px;">
+                <span class="d-block fw-bold text-dark" style="font-size: 0.85rem;">${p.nome}</span>
+                <small class="text-muted" style="font-size: 0.7rem;">${p.status || 'Ativo'}</small>
+              </div>
+            </div>`;
+        });
+      }
+      
+      // ATUALIZAÇÃO SILENCIOSA: Só troca o conteúdo quando o HTML está pronto
+      container.innerHTML = html || `<div class="text-center p-3 small text-muted">Sem profissionais para o dia ${diaEscolhido}/${mesEscolhido}.</div>`;
+
+      // Dispara a carga da agenda
+      if (typeof carregarAgendamentos === "function") {
+          carregarAgendamentos(dataFinal);
+      }
+    })
+    .buscarProfissionais();
+}
+
+flatpickr("#calendarioInline", {
+    inline: true,
+    dateFormat: "Y-m-d",
+    defaultDate: "today",
+    // Esta função abaixo é disparada pelo próprio calendário
+    onChange: function(selectedDates, dateStr) {
+        console.log("📅 Alterando para data:", dateStr);
+        
+        // 1. Grava a data no input oculto para outras funções usarem
+        const ageInput = document.getElementById('age_data');
+        if(ageInput) ageInput.value = dateStr;
+
+        // 2. Chama a função de filtro da Equipe (Sidebar)
+        // Passamos a data diretamente como texto '2026-03-13'
+        carregarFiltroProfissionais(dateStr);
+    }
+});
+
+
+
+function abrirStatusProfissional(nome) {
+  const prof = equipeGlobal.find(p => p.nome === nome);
+  if (!prof) return;
+
+  const modalElement = document.getElementById('modalStatusRapido');
+  if (!modalElement) return;
+
+  // Preenchimento dos novos IDs
+  document.getElementById('status_id_prof').value = prof.id;
+  document.getElementById('status_nome_prof').innerText = prof.nome;
+  document.getElementById('status_categoria_prof').innerText = prof.categoria || "Profissional";
+  document.getElementById('status_select_input').value = prof.status || "Ativo";
+
+  // Foto
+  const containerPreview = document.getElementById('status_preview_foto');
+  if (prof.foto && prof.foto.length > 10) {
+    containerPreview.innerHTML = `<img src="${prof.foto}" style="width: 100%; height: 100%; object-fit: cover;">`;
+  } else {
+    containerPreview.innerHTML = `<span class="fs-2 fw-bold text-muted">${prof.nome.charAt(0)}</span>`;
+  }
+
+  // Limpeza de segurança (Fim da tela escura)
+  document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
+  document.body.classList.remove('modal-open');
+
+  // Abre o novo modal
+  const modalBS = new bootstrap.Modal(modalElement);
+  modalBS.show();
+}
+
+function salvarStatusRapido() {
+  const id = document.getElementById('status_id_prof').value;
+  const novoStatus = document.getElementById('status_select_input').value;
+  
+  if (!id) return;
+
+  const btn = document.querySelector('#modalStatusRapido .btn-primary');
+  const textoOriginal = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+  google.script.run
+    .withSuccessHandler(function(resposta) {
+      if (resposta.sucesso) {
+        // 1. Fecha o modal imediatamente
+        const modalElem = document.getElementById('modalStatusRapido');
+        const modalBS = bootstrap.Modal.getInstance(modalElem);
+        if (modalBS) modalBS.hide();
+
+        // 2. ATUALIZAÇÃO IMEDIATA NA MEMÓRIA (Evita inconsistência)
+        if (typeof equipeGlobal !== 'undefined') {
+          const index = equipeGlobal.findIndex(p => p.id.toString() === id.toString());
+          if (index !== -1) {
+            equipeGlobal[index].status = novoStatus;
+          }
+        }
+
+        // 3. O SEGREDO DO "SEM F5": 
+        // Damos 800ms para o Google processar a planilha antes de pedir os dados de volta
+        setTimeout(function() {
+          // Atualiza a tabela no profissional.html (se a função existir)
+          if (typeof carregarProfissionais === "function") {
+            carregarProfissionais();
+          }
+          
+          // Atualiza a barra lateral da Agenda (Timeline)
+          if (typeof carregarFiltroProfissionais === "function") {
+            carregarFiltroProfissionais();
+          }
+
+          // Se tiver agendamentos que dependem do status, atualiza também
+          if (typeof carregarAgendamentos === "function") {
+            carregarAgendamentos();
+          }
+        }, 800);
+
+        UI.sucesso("Status atualizado!");
+      } else {
+        UI.erro("Erro: " + resposta.msg);
+      }
+      
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+    })
+    .withFailureHandler(function(err) {
+      UI.erro("Erro de conexão: " + err);
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+    })
+    .atualizarSomenteStatusProf(id, novoStatus);
+}
+
+/*==================================================================*/
+// Monitor de clique forçado para o Calendário Inline
+document.addEventListener('click', function(e) {
+  // Verifica se o clique foi em um dia do calendário
+  const diaElemento = e.target.closest('.flatpickr-day');
+  
+  if (diaElemento) {
+    // Pegamos a data que o Flatpickr injetou nesse elemento
+    const dataObj = diaElemento.dateObj;
+    
+    if (dataObj) {
+      // Formata para YYYY-MM-DD
+      const ano = dataObj.getFullYear();
+      const mes = String(dataObj.getMonth() + 1).padStart(2, '0');
+      const dia = String(dataObj.getDate()).padStart(2, '0');
+      const dataIso = `${ano}-${mes}-${dia}`;
+      
+      console.log("🖱️ Clique Manual Detectado:", dataIso);
+
+      // 1. Atualiza o input que o sistema usa
+      const ageInput = document.getElementById('age_data');
+      if (ageInput) ageInput.value = dataIso;
+
+      // 2. Chama a função de filtro passando a nova data
+      carregarFiltroProfissionais(dataIso);
+    }
+  }
+}, true); // O 'true' faz o evento ser capturado antes de qualquer bloqueio
+// --- MONITOR UNIVERSAL PARA O SEU FLATPICKR INLINE ---
+const observer = new MutationObserver((mutations) => {
+  mutations.forEach((mutation) => {
+    if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+      // Se um dia foi selecionado no calendário
+      if (mutation.target.classList.contains('selected')) {
+        const dataSelecionada = document.querySelector('#calendarioInline .flatpickr-day.selected')?.dateObj;
+        
+        if (dataSelecionada) {
+          // Converte para o formato YYYY-MM-DD que sua planilha entende
+          const ano = dataSelecionada.getFullYear();
+          const mes = String(dataSelecionada.getMonth() + 1).padStart(2, '0');
+          const dia = String(dataSelecionada.getDate()).padStart(2, '0');
+          const dataIso = `${ano}-${mes}-${dia}`;
+          
+          console.log("🖱️ Clique detectado no Calendário: ", dataIso);
+          
+          // Sincroniza o input e dispara as funções
+          const input = document.getElementById('age_data') || document.getElementById('filtroData');
+          if(input) input.value = dataIso;
+          
+          if (typeof carregarFiltroProfissionais === "function") {
+            carregarFiltroProfissionais(dataIso);
+          }
+        }
+      }
+    }
+  });
+});
+
+// Começa a vigiar a div do seu calendário
+const calendarioDiv = document.getElementById('calendarioInline');
+if (calendarioDiv) {
+  observer.observe(calendarioDiv, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: ['class']
+  });
+}
+
+/**
+ * Filtra os serviços no modal de agendamento com base na categoria do profissional
+ */
+function filtrarServicosPorProfissional() {
+  const nomeProfissional = document.getElementById('age_profissional').value;
+  const selectServico = document.getElementById('age_servico');
+  
+  // 1. Localiza o profissional na lista global para saber a categoria dele
+  const profissional = listaProfissionaisGlobal.find(p => p.nome === nomeProfissional);
+  const categoriaProf = profissional ? profissional.categoria : null;
+
+  // 2. Limpa o select de serviços e coloca a opção padrão
+  selectServico.innerHTML = '<option value="" disabled selected>Selecionar Serviço...</option>';
+
+  // 3. Filtra a lista global de serviços
+  // Se o profissional não tiver categoria ou se a categoria bater com o serviço
+  const servicosFiltrados = listaServicosGlobal.filter(s => {
+    // Importante: garante que ambos os textos existam antes de comparar
+    return !categoriaProf || (s.categoria && s.categoria === categoriaProf);
+  });
+
+  // 4. Alimenta o select com os serviços filtrados
+  if (servicosFiltrados.length > 0) {
+    servicosFiltrados.forEach(s => {
+      const option = document.createElement('option');
+      option.value = s.nome; 
+      option.text = s.nome;
+      // Mantém os dados para cálculo de preço/tempo
+      option.dataset.preco = s.preco;
+      option.dataset.tempo = s.tempo;
+      selectServico.appendChild(option);
+    });
+  } else {
+    const option = document.createElement('option');
+    option.text = "Nenhum serviço para esta categoria";
+    option.disabled = true;
+    selectServico.appendChild(option);
+  }
+
+  // Reseta os totais visualmente
+  document.getElementById('resumoPreco').innerText = "R$ 0,00";
+  document.getElementById('resumoTempo').innerText = "-- min";
+}
+
+function aoSelecionarServico() {
+  const selServico = document.getElementById('age_servico');
+  const resumoPreco = document.getElementById('resumoPreco');
+  const resumoTempo = document.getElementById('resumoTempo');
+  
+  const nomeServico = selServico.value;
+
+  if (!nomeServico) {
+    resumoPreco.innerText = "R$ 0,00";
+    resumoTempo.innerText = "-- min";
+    return;
+  }
+
+  // Busca as informações completas do serviço na lista que carregamos no prepararNovoAgendamento
+  const servicoEncontrado = listaServicosGlobal.find(s => s.nome === nomeServico);
+
+  if (servicoEncontrado) {
+    // Formata o preço para o padrão brasileiro
+    const precoFormatado = parseFloat(servicoEncontrado.preco || 0).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL'
+    });
+
+    // Pega a duração (pode estar como .tempo ou .duracao no seu objeto)
+    const tempo = servicoEncontrado.tempo || servicoEncontrado.duracao || 30;
+
+    // Atualiza a interface (Resumo visual)
+    resumoPreco.innerText = precoFormatado;
+    resumoTempo.innerText = tempo + " min";
+    
+    // Log para conferência no F12
+    console.log(`🎯 Serviço Selecionado: ${nomeServico} | Preço: ${precoFormatado} | Tempo: ${tempo}min`);
+  } else {
+    resumoPreco.innerText = "R$ 0,00";
+    resumoTempo.innerText = "-- min";
+  }
+}
+
+/**
+ * ABRE O NOVO MODAL DE ESCALA COM SELETOR DE MESES
+ */
+function abrirEscalaDireto() {
+  const idProf = document.getElementById('status_id_prof').value;
+  const nomeProf = document.getElementById('status_nome_prof').innerText;
+  if (!idProf) return;
+
+  const modalStatusElem = document.getElementById('modalStatusRapido');
+  const bsStatus = bootstrap.Modal.getInstance(modalStatusElem);
+
+  const configurarSeletorMeses = () => {
+    const seletor = document.getElementById('escala_mes_seletor');
+    if (!seletor) return;
+    
+    seletor.innerHTML = '';
+    const mesesNomes = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    const hoje = new Date();
+
+    for (let i = 0; i < 4; i++) {
+      let d = new Date(hoje.getFullYear(), hoje.getMonth() + i, 1);
+      let ano = d.getFullYear();
+      let mesReal = d.getMonth() + 1;
+      
+      let label = `${mesesNomes[d.getMonth()]} / ${ano}`;
+      let value = `${ano}-${mesReal}`; 
+      seletor.innerHTML += `<option value="${value}">${label}</option>`;
+    }
+  };
+
+  const executarAbertura = () => {
+    document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+    document.body.classList.remove('modal-open');
+    document.body.style.overflow = 'auto';
+
+    document.getElementById('escala_id_prof').value = idProf;
+    document.getElementById('escala_nome_prof').innerText = nomeProf;
+    
+    configurarSeletorMeses();
+
+    const modalEscalaElem = document.getElementById('modalEscalaRapida');
+    const bsEscala = new bootstrap.Modal(modalEscalaElem);
+    bsEscala.show();
+
+    atualizarGradeMes();
+  };
+
+  if (bsStatus && modalStatusElem.classList.contains('show')) {
+    modalStatusElem.addEventListener('hidden.bs.modal', () => {
+      setTimeout(executarAbertura, 100);
+    }, { once: true });
+    bsStatus.hide();
+  } else {
+    executarAbertura();
+  }
+}
+
+/**
+ * GERA A GRADE DE ACORDO COM O MÊS SELECIONADO NO COMBOBOX
+ */
+function atualizarGradeMes() {
+  const idProf = document.getElementById('escala_id_prof').value;
+  const mesChave = document.getElementById('escala_mes_seletor').value;
+  if (!mesChave) return;
+
+  const [ano, mesReal] = mesChave.split('-').map(Number);
+  const mesJS = mesReal - 1;
+  const grid = document.getElementById('grid_escala_rapida');
+  
+  grid.innerHTML = '<div class="text-center w-100 p-4" style="grid-column: span 7;"><div class="spinner-border text-primary"></div></div>';
+
+  google.script.run
+    .withSuccessHandler(function(prof) {
+      let diasSalvos = [];
+      try {
+        let escalaObjeto = (typeof prof.escala === 'string' && prof.escala.startsWith('{')) ? JSON.parse(prof.escala) : {};
+        const dadosDoMes = escalaObjeto[mesChave];
+        if (dadosDoMes) diasSalvos = String(dadosDoMes).split(',').map(d => d.trim());
+      } catch (e) { console.log("Iniciando nova escala"); }
+
+      const hojeData = new Date();
+      const primeiroDiaMes = new Date(ano, mesJS, 1);
+      const diaSemanaInicio = primeiroDiaMes.getDay(); 
+      const ultimoDia = new Date(ano, mesJS + 1, 0).getDate();
+      
+      grid.innerHTML = '';
+
+      for (let i = 1; i <= ultimoDia; i++) {
+        const diaStr = i.toString();
+        const estaSelecionado = diasSalvos.includes(diaStr);
+        const ehPassado = (ano === hojeData.getFullYear() && mesJS === hojeData.getMonth() && i < hojeData.getDate());
+
+        const btn = document.createElement('div');
+        btn.className = `dia-calendario ${estaSelecionado ? 'selected' : ''}`;
+        
+        // CORREÇÃO CRUCIAL: Definir explicitamente o dataset para o salvamento
+        btn.dataset.dia = i; 
+
+        Object.assign(btn.style, {
+          aspectRatio: '1/1',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: '12px',
+          border: '2px solid #f1f5f9',
+          fontSize: '1.1rem',
+          fontWeight: '700',
+          cursor: ehPassado ? 'default' : 'pointer',
+          backgroundColor: ehPassado ? '#f8fafc' : (estaSelecionado ? '#22c55e' : 'white'),
+          color: ehPassado ? '#cbd5e1' : (estaSelecionado ? 'white' : '#1e293b'),
+          transition: 'all 0.2s',
+          boxShadow: estaSelecionado ? '0 4px 10px rgba(34, 197, 94, 0.2)' : 'none'
+        });
+
+        if (i === 1) btn.style.gridColumnStart = diaSemanaInicio + 1;
+
+        btn.innerText = i;
+
+        if (!ehPassado) {
+          btn.onclick = function() {
+            const isSel = this.classList.toggle('selected');
+            this.style.backgroundColor = isSel ? '#22c55e' : 'white';
+            this.style.color = isSel ? 'white' : '#1e293b';
+            this.style.borderColor = isSel ? '#22c55e' : '#f1f5f9';
+          };
+          
+          btn.onmouseover = function() { if(!this.classList.contains('selected')) this.style.borderColor = '#cbd5e1'; };
+          btn.onmouseout = function() { if(!this.classList.contains('selected')) this.style.borderColor = '#f1f5f9'; };
+        }
+        
+        grid.appendChild(btn);
+      }
+    })
+    .buscarProfissionalPorId(idProf);
+}
+
+/**
+ * SALVA A ESCALA DO MÊS ATUAL SEM APAGAR OS OUTROS
+ */
+function salvarEscalaRapida() {
+  const id = document.getElementById('escala_id_prof').value;
+  const mesChave = document.getElementById('escala_mes_seletor').value;
+  
+  // Captura os dias selecionados
+  const selecionados = Array.from(document.querySelectorAll('#grid_escala_rapida .selected'))
+                            .map(el => el.dataset.dia)
+                            .filter(dia => dia !== undefined && dia !== "");
+  
+  const escalaString = selecionados.join(',');
+  const btn = document.getElementById('btnSalvarEscala');
+  
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+  // 1. Busca o profissional para pegar o JSON atual e não sobrescrever outros meses
+  google.script.run
+    .withSuccessHandler(function(prof) {
+      let bancoEscalas = {};
+      try {
+        if (prof.escala && prof.escala.trim().startsWith('{')) {
+          bancoEscalas = JSON.parse(prof.escala);
+        } else if (prof.escala && prof.escala !== "") {
+          // Fallback para converter escala antiga se necessário
+          const hoje = new Date();
+          const chaveAtual = `${hoje.getFullYear()}-${hoje.getMonth() + 1}`;
+          bancoEscalas[chaveAtual] = prof.escala;
+        }
+      } catch(e) { bancoEscalas = {}; }
+
+      // 2. Atualiza apenas o mês selecionado no objeto
+      bancoEscalas[mesChave] = escalaString;
+
+      // 3. Envia o JSON completo de volta para o banco
+      google.script.run
+        .withSuccessHandler(function() {
+          // Fecha o modal
+          const modalEscala = document.getElementById('modalEscalaRapida');
+          bootstrap.Modal.getInstance(modalEscala).hide();
+          
+          // Feedback Visual Premium
+          UI.sucesso("Escala de " + prof.nome + " atualizada!");
+          
+          btn.disabled = false;
+          btn.innerHTML = "SALVAR DISPONIBILIDADE";
+
+          // --- ATUALIZAÇÃO DA INTERFACE EM TEMPO REAL ---
+          
+          // Atualiza a Equipe na Sidebar (Filtro lateral)
+          if (typeof carregarFiltroProfissionais === "function") {
+            carregarFiltroProfissionais(); 
+          }
+
+          // Atualiza a Timeline (Gendo)
+          if (typeof carregarAgendamentos === "function") {
+            carregarAgendamentos();
+          }
+          
+          // Opcional: Se você tiver uma lista de gestão de profissionais aberta, atualize-a
+          if (typeof carregarProfissionais === "function") {
+            carregarProfissionais();
+          }
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.innerHTML = "SALVAR DISPONIBILIDADE";
+          UI.erro("Erro ao salvar: " + err);
+        })
+        .atualizarEscalaProf(id, JSON.stringify(bancoEscalas));
+    })
+    .buscarProfissionalPorId(id);
+}
+</script>

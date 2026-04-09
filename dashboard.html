@@ -1,0 +1,338 @@
+<script>
+/**
+ * Inicializa o Dashboard buscando profissionais e depois agendamentos.
+ */
+window.inicializarDashboard = function() {
+    console.log("Dashboard: Atualizando dados...");
+
+    // 1. Atualiza a data no cabeçalho
+    const elData = document.getElementById('data-atual');
+    if (elData) {
+        const dataH = new Date();
+        elData.innerText = dataH.toLocaleDateString('pt-BR', { 
+            weekday: 'long', day: 'numeric', month: 'long' 
+        }).toUpperCase();
+    }
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+        
+        // PASSO 1: Busca o mapa de ícones da aba "Categorias"
+        google.script.run
+            .withSuccessHandler(function(mapaIcones) {
+                window.mapaIconesGlobal = mapaIcones || {}; // Armazena os ícones dinâmicos
+
+                // PASSO 2: Busca profissionais
+                google.script.run
+                    .withSuccessHandler(function(profissionais) {
+                        window.listaProfissionaisGlobal = profissionais || [];
+
+                        // PASSO 3: Busca agendamentos e processa tudo
+                        google.script.run
+                            .withSuccessHandler(function(lista) {
+                                processarDadosDashboard(lista || []);
+                            })
+                            .withFailureHandler(function(err) {
+                                console.error("Erro ao buscar agendamentos:", err);
+                            })
+                            .buscarAgendamentos();
+                    })
+                    .withFailureHandler(function(err) {
+                        console.error("Erro ao buscar profissionais:", err);
+                    })
+                    .buscarProfissionais();
+            })
+            .withFailureHandler(function(err) {
+                console.error("Erro ao buscar categorias/ícones:", err);
+            })
+            .buscarCategoriasComIcones(); // Certifique-se de ter essa função no seu .gs
+    }
+};
+
+/**
+ * Função auxiliar para pegar o ícone dinâmico
+ */
+function obterIconeEspecializacao(esp) {
+    if (!esp) return "bi-person";
+    
+    // Converte para Maiúsculo e remove espaços extras para bater com o mapa
+    const termoBusca = esp.toString().toUpperCase().trim();
+    
+    // Verifica se o mapa global existe e tem a chave
+    if (window.mapaIconesGlobal && window.mapaIconesGlobal[termoBusca]) {
+        return window.mapaIconesGlobal[termoBusca];
+    }
+    
+    // Ícone de fallback caso não encontre correspondência
+    return "bi-person";
+}
+
+function processarDadosDashboard(lista) {
+    // Garante data local correta YYYY-MM-DD
+    const hojeObj = new Date();
+    const ano = hojeObj.getFullYear();
+    const mes = String(hojeObj.getMonth() + 1).padStart(2, '0');
+    const dia = String(hojeObj.getDate()).padStart(2, '0');
+    const hojeLocal = `${ano}-${mes}-${dia}`;
+    
+    // Remover duplicados por ID
+    const listaUnica = [];
+    const idsEncontrados = new Set();
+    lista.forEach(item => {
+        if (item && item.id && !idsEncontrados.has(item.id)) {
+            idsEncontrados.add(item.id);
+            listaUnica.push(item);
+        }
+    });
+
+    // Filtra agendamentos de hoje
+    const agendamentosHoje = listaUnica.filter(a => String(a.data).split('T')[0] === hojeLocal);
+
+    // Checagem de status (Concluído/Pago)
+    const verificarSeConcluido = (status) => {
+        if (!status) return false;
+        const s = status.toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+        return s.includes('conclui') || s.includes('pago');
+    };
+
+    const concluidos = agendamentosHoje.filter(a => verificarSeConcluido(a.status));
+
+    // Cálculos de faturamento
+    const calcularTotal = (dados) => {
+        return dados.reduce((acc, curr) => {
+            let v = String(curr.valor || "0").replace('R$', '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
+            return acc + (parseFloat(v) || 0);
+        }, 0);
+    };
+
+    const totalRealizado = calcularTotal(concluidos);
+    const totalPrevisto = calcularTotal(agendamentosHoje);
+    const formatar = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    
+    // Atualiza cards
+    if (document.getElementById('count-hoje')) document.getElementById('count-hoje').innerText = agendamentosHoje.length;
+    if (document.getElementById('count-concluidos')) document.getElementById('count-concluidos').innerText = concluidos.length;
+    if (document.getElementById('soma-faturamento')) document.getElementById('soma-faturamento').innerText = formatar(totalRealizado);
+    if (document.getElementById('faturamento-previsto')) document.getElementById('faturamento-previsto').innerText = formatar(totalPrevisto);
+
+    const agora = new Date();
+    const horaAtualMinutos = (agora.getHours() * 60) + agora.getMinutes();
+
+    // Filtro: Em Atendimento
+    const emAtendimento = agendamentosHoje.filter(a => {
+        if (verificarSeConcluido(a.status)) return false;
+        if (!a.hora) return false;
+        let [h, m] = a.hora.split(':').map(Number);
+        const inicioMinutos = (h * 60) + m;
+        const duracao = parseInt(a.duracao) || 30; 
+        return horaAtualMinutos >= inicioMinutos && horaAtualMinutos < (inicioMinutos + duracao);
+    });
+
+    // Filtro: Próximos
+    let proximos = agendamentosHoje
+        .filter(a => {
+            if (verificarSeConcluido(a.status) || !a.hora) return false;
+            let [h, m] = a.hora.split(':').map(Number);
+            return ((h * 60) + m) > horaAtualMinutos;
+        })
+        .sort((a, b) => a.hora.localeCompare(b.hora))
+        .slice(0, 5);
+
+    renderizarListaDashboard(proximos, 'lista-proximos', 'Não há mais agendamentos.');
+    renderizarListaDashboard(emAtendimento, 'lista-atendimento', 'Ninguém em atendimento agora.', 'text-success');
+}
+
+function renderizarListaDashboard(dados, containerId, msgVazia, corDestaque = 'text-primary') {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    if (dados.length === 0) {
+        container.innerHTML = `<div class="p-3 text-center text-muted" style="font-size:0.8rem;">${msgVazia}</div>`;
+        return;
+    }
+
+    let html = '';
+    dados.forEach(a => {
+        let especializacao = "PROFISSIONAL";
+        if (window.listaProfissionaisGlobal) {
+            const prof = window.listaProfissionaisGlobal.find(p => 
+                p.nome && p.nome.toString().trim().toUpperCase() === a.profissional.toString().trim().toUpperCase()
+            );
+            if (prof && prof.categoria) especializacao = prof.categoria.toUpperCase();
+        }
+
+        // MONTAGEM DO ITEM DA LISTA NO DASHBOARD
+          html += `
+          <div class="apt-item d-flex align-items-center p-2 mb-2 border-bottom bg-white rounded shadow-sm">
+              <div class="apt-time fw-bold ${corDestaque || ''} me-3" style="min-width: 55px;">
+                  ${a.hora}
+              </div>
+              
+              <div style="flex-grow: 1; overflow: hidden;">
+                  <div style="font-weight: 700; color: #1e293b; font-size: 0.85rem;">
+                      ${(a.cliente || "CLIENTE").toUpperCase()}
+                  </div>
+                  <div style="font-size: 0.75rem; color: #475569;">
+                      <strong style="color: #000;">${especializacao}</strong> - ${(a.profissional || "").toUpperCase()}
+                  </div>
+              </div>
+
+              <div class="ms-2">
+                  <button type="button" class="btn btn-primary btn-sm fw-bold" 
+                          onclick="event.stopPropagation(); window.dashAbrirComanda('${a.id}', '${a.cliente}', '${a.servico}', '${a.valor}')">
+                    <i class="bi bi-receipt-cutoff me-1"></i> 
+                  </button>
+              </div>
+          </div>`; 
+
+          // Fim do loop (ex: forEach)
+          }); 
+
+          // INJETA O CONTEÚDO NA DIV PRINCIPAL
+          container.innerHTML = html;
+}
+
+function gerarRelatorios(listaAgendamentos) {
+    const corpoTabela = document.getElementById('corpo-relatorio-profissionais');
+    if (!corpoTabela) return;
+
+    // 1. Filtra apenas os agendamentos concluídos ou pagos
+    const concluidos = listaAgendamentos.filter(a => {
+        const st = (a.status || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        return st.includes('conclui') || st.includes('pago');
+    });
+
+    const resumoProf = {};
+    let faturamentoGeral = 0;
+
+    // 2. Agrupa os dados por profissional
+    concluidos.forEach(a => {
+        const nome = a.profissional;
+        const valorLimpo = String(a.valor || "0").replace('R$', '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
+        const valorNum = parseFloat(valorLimpo) || 0;
+
+        if (!resumoProf[nome]) resumoProf[nome] = { qtd: 0, total: 0 };
+        resumoProf[nome].qtd += 1;
+        resumoProf[nome].total += valorNum;
+        faturamentoGeral += valorNum;
+    });
+
+    const formatar = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    
+    // 3. Atualiza os indicadores do topo do Modal
+    if(document.getElementById('rel-faturamento-total')) document.getElementById('rel-faturamento-total').innerText = formatar(faturamentoGeral);
+    if(document.getElementById('rel-qtd-atendimentos')) document.getElementById('rel-qtd-atendimentos').innerText = concluidos.length;
+
+    let html = '';
+    
+    // 4. Monta as linhas da tabela
+    Object.keys(resumoProf).sort().forEach(nome => {
+        let especializacao = "PROFISSIONAL";
+        
+        // Busca o profissional na lista global para descobrir a categoria
+        if (window.listaProfissionaisGlobal) {
+            const prof = window.listaProfissionaisGlobal.find(p => 
+                p.nome.toString().trim().toUpperCase() === nome.toString().trim().toUpperCase()
+            );
+            if (prof && prof.categoria) {
+                especializacao = prof.categoria.toUpperCase();
+            }
+        }
+
+        // Obtém o ícone dinâmico baseado na categoria (da função que criamos)
+        const iconeClasse = typeof obterIconeEspecializacao === 'function' 
+            ? obterIconeEspecializacao(especializacao) 
+            : "bi-person";
+
+        html += `
+            <tr>
+                <td>
+                    <div class="fw-bold" style="color: #1e293b; font-size: 0.9rem;">${nome.toUpperCase()}</div>
+                    <small class="text-muted d-flex align-items-center">
+                        <i class="bi ${iconeClasse} me-1" style="font-size: 0.8rem;"></i> 
+                        ${especializacao}
+                    </small>
+                </td>
+                <td class="text-center">
+                    <span class="badge bg-light text-dark border fw-normal">${resumoProf[nome].qtd}</span>
+                </td>
+                <td class="text-end fw-bold text-success" style="font-size: 0.9rem;">
+                    ${formatar(resumoProf[nome].total)}
+                </td>
+            </tr>`;
+    });
+
+    corpoTabela.innerHTML = html || '<tr><td colspan="3" class="text-center p-4 text-muted">Nenhum dado concluído.</td></tr>';
+}
+
+window.abrirModalRelatorios = function() {
+    const elModal = document.getElementById('modalRelatorios');
+    const conteudoDash = document.getElementById('conteudo-fundo-dash'); // O alvo do blur
+    
+    // Mostra carregando
+    document.getElementById('corpo-relatorio-profissionais').innerHTML = '<tr><td colspan="3" class="text-center p-3">Carregando...</td></tr>';
+    
+    // Adiciona o efeito de desfoque ao fundo quando o modal abrir
+    elModal.addEventListener('show.bs.modal', function () {
+        conteudoDash.style.filter = "blur(8px)";
+        conteudoDash.style.transition = "filter 0.3s ease";
+    });
+
+    // Remove o efeito quando fechar
+    elModal.addEventListener('hidden.bs.modal', function () {
+        conteudoDash.style.filter = "none";
+    });
+
+    // Abre o modal
+    const meuModal = new bootstrap.Modal(elModal);
+    meuModal.show();
+
+    // Busca dados
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+            .withSuccessHandler(function(lista) {
+                gerarRelatorios(lista || []);
+            })
+            .buscarAgendamentos();
+    }
+};
+
+// Inicialização segura
+if (document.readyState === 'complete') {
+    inicializarDashboard();
+} else {
+    window.addEventListener('load', inicializarDashboard);
+}
+
+// Remova o bloco antigo e coloque este:
+(function() {
+    const aplicarBlur = (aplicar) => {
+        const conteudo = document.getElementById('conteudo-principal');
+        const nav = document.querySelector('.navbar');
+        if (conteudo) {
+            if (aplicar) conteudo.classList.add('fundo-desfocado');
+            else conteudo.classList.remove('fundo-desfocado');
+        }
+        if (nav) {
+            if (aplicar) nav.classList.add('fundo-desfocado');
+            else nav.classList.remove('fundo-desfocado');
+        }
+    };
+
+    // DELEGAÇÃO DE EVENTO: Ouve o documento inteiro para capturar a abertura de QUALQUER modal
+    document.addEventListener('show.bs.modal', function (event) {
+        const id = event.target.id;
+        if (id === 'modalDash' || id === 'modalRelatorios') {
+            console.log("Desfoque ativado para: " + id);
+            aplicarBlur(true);
+        }
+    });
+
+    document.addEventListener('hide.bs.modal', function (event) {
+        const id = event.target.id;
+        if (id === 'modalDash' || id === 'modalRelatorios') {
+            console.log("Desfoque removido de: " + id);
+            aplicarBlur(false);
+        }
+    });
+})();
+</script>

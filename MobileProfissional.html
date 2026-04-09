@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Painel Profissional - Salão</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+    :root { 
+      --accent:#4f46e5; 
+      --bg:#f8fafc; 
+      --dark:#1e293b;
+      --header-color: #4f46e5; 
+    }
+    
+    body { background:var(--bg); font-family:'Plus Jakarta Sans',sans-serif; margin:0; color:var(--dark); }
+    
+    /* 1. TELA DE LOGIN: Baixamos o z-index para 1000 */
+    #telaLogin { 
+  position:fixed; 
+  width:100%; 
+  height:100%; 
+  background:white; 
+  display:flex; /* Ele começa visível */
+  flex-direction:column; 
+  justify-content:center; 
+  align-items:center; 
+  z-index: 1000; 
+}
+
+#appProfissional {
+  display: none; /* O App SEMPRE começa escondido até o PIN validar */
+}
+    
+    .pin-display { font-size:2.5rem; letter-spacing:12px; font-weight:800; color:var(--accent); margin-bottom:30px; }
+    .teclado-pin { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; width:280px; }
+    .btn-pin { height:70px; border-radius:18px; background:#f1f5f9; font-size:1.5rem; font-weight:700; display:flex; align-items:center; justify-content:center; border:none; }
+    .btn-pin:active { background:var(--accent); color:white; }
+    
+    .header-app { background:white; padding:20px; border-radius:0 0 30px 30px; box-shadow:0 10px 25px rgba(0,0,0,0.05); position:sticky; top:0; z-index:100; }
+    .agenda-card { background:white; border-radius:20px; padding:18px; margin:15px; border-left:6px solid var(--accent); display:flex; justify-content:space-between; align-items:center; box-shadow:0 5px 15px rgba(0,0,0,0.03); }
+    
+    /* 2. MODAL PREMIUM: Forçamos ele para o topo absoluto */
+    .modal-content { border-radius:28px !important; border:none !important; }
+    .modal-header-custom { padding:20px; background:var(--dark); color:white; display:flex; justify-content:space-between; align-items:center; border-radius:28px 28px 0 0; }
+    
+    .input-group-custom { background:#f1f5f9; border-radius:14px; padding:10px 15px; display:flex; align-items:center; gap:10px; border:1px solid #e2e8f0; margin-bottom:10px; }
+    .input-group-custom input, .input-group-custom select { border:none; background:transparent; width:100%; font-weight:700; outline:none; }
+    .btn-atualizar { width:100%; background:var(--accent); color:white; border:none; padding:15px; border-radius:16px; font-weight:800; }
+    
+    .total-container { background:#f8fafc; padding:15px; border-radius:15px; border:1px dashed #cbd5e1; }
+    .btn-delete-item { color: #ef4444; cursor: pointer; }
+
+    /* Ajustes para Mobile */
+    .modal-header { border-radius: 20px 20px 0 0 !important; }
+    .form-control, .form-select { font-size: 16px !important; }
+
+    #listaItensComanda tr { border-bottom: 1px solid #f1f5f9; }
+    .table-responsive { -webkit-overflow-scrolling: touch; }
+
+    .pin-dot { width: 18px; height: 18px; border: 2px solid #cbd5e1; border-radius: 50%; transition: all 0.2s ease; background: transparent; }
+    .pin-dot.active { background-color: #1e293b !important; border-color: #1e293b !important; transform: scale(1.2); }
+
+    /* 3. CORES DOS BOTÕES DO MODAL GLOBAL */
+    .modal-premium .btn-primary, #btnConfirmarGlobal.btn-primary { background-color: var(--accent) !important; color: white !important; }
+    .modal-premium .btn-danger, #btnConfirmarGlobal.btn-danger { background-color: #dc2626 !important; color: white !important; }
+    .modal-premium .btn-success, #btnConfirmarGlobal.btn-success { background-color: #16a34a !important; color: white !important; }
+
+    /* ============================================================
+       SOLUÇÃO DEFINITIVA PARA O TRAVAMENTO (BACKDROP)
+    ============================================================ */
+    
+    /* Força o fundo escuro a ficar ATRÁS do modal, mas ACIMA da tela de login */
+    .modal-backdrop { 
+        z-index: 2000 !important; 
+    }
+
+    /* Força o Modal a ficar na frente de tudo e aceitar Cliques */
+    .modal { 
+        z-index: 2001 !important; 
+        pointer-events: auto !important;
+    }
+
+    /* Impede que o corpo da página "suma" ou trave cliques */
+    body.modal-open {
+        overflow: auto !important;
+        padding-right: 0 !important;
+    }
+
+    .perfil-header { text-align: center; padding: 20px; }
+#fotoProfissional { width: 100px; height: 100px; border-radius: 50%; border: 3px solid #007bff; object-fit: cover; }
+
+.grid-botoes { 
+  display: grid; 
+  gap: 15px; 
+  padding: 20px; 
+  max-width: 400px; 
+  margin: 0 auto; 
+}
+
+.btn-menu {
+  padding: 15px;
+  border: none;
+  border-radius: 10px;
+  background: #f8f9fa;
+  font-size: 16px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  cursor: pointer;
+}
+
+.btn-destaque { background: #007bff; color: white; }
+.btn-voltar { margin: 10px; padding: 5px 15px; border-radius: 5px; border: 1px solid #ccc; }
+
+/* Estilo para o Preview no Cadastro */
+#preview_prof_foto {
+  width: 100px;
+  height: 100px;
+  border: 2px dashed #ddd;
+  border-radius: 50%; /* Deixa redondo igual ao App */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #f8f9fa;
+  margin: 0 auto 10px;
+}
+
+/* Estilo para a foto dentro do Dashboard do Profissional */
+#fotoProfissional {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #0d6efd;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+/* Estilo dos Quadrados de Escala */
+#grid_escala_dias {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  padding: 15px;
+  background: #ffffff; /* Fundo limpo */
+  border-radius: 12px;
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.dia-escala {
+  width: 35px;
+  height: 35px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 500;
+  color: #cbd5e1; /* Cor neutra para dias sem agenda */
+  cursor: default; /* Remove o cursor de clique */
+  transition: none;
+  border: 1px solid transparent;
+}
+
+/* Estilo para os dias que o profissional TRABALHA */
+.dia-escala.selecionado {
+  background: #eef2ff !important; /* Azul clarinho elegante */
+  color: var(--header-color) !important; /* Sua cor principal */
+  border: 1px solid #c7d2fe;
+  font-weight: 700;
+}
+
+.header-dia {
+  font-size: 10px;
+  color: #94a3b8;
+  text-align: center;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+/* Scroll personalizado para a tabela de serviços */
+.table-responsive::-webkit-scrollbar {
+  width: 4px;
+}
+.table-responsive::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+
+/* Estilo da Tabela de Extrato */
+#lista_servicos_prof tr {
+  border-bottom: 1px solid #f8fafc;
+  transition: background 0.2s;
+}
+
+
+#lista_servicos_prof td {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 120px; /* Ajuste conforme necessário */
+}
+.col-data {
+  width: 60px;
+  vertical-align: middle;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.col-info {
+  vertical-align: middle;
+  padding: 12px 8px !important;
+}
+
+.nome-cliente {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+}
+
+.nome-servico {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+  letter-spacing: 0.3px;
+}
+
+.col-valor {
+  vertical-align: middle;
+  text-align: right;
+  font-weight: 700;
+  color: #16a34a; /* Verde Sucesso */
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* O seletor "body #id" é mais forte que apenas "#id" */
+#loadingGeral {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: #ffffff;
+    z-index: 9999;
+
+    /* Centralização do Bloco */
+    display: flex !important; 
+    flex-direction: column;
+    align-items: center;    /* Centraliza horizontalmente tudo que está dentro */
+    justify-content: center; /* Centraliza verticalmente tudo que está dentro */
+    
+    text-align: center;      /* Força o texto a centralizar também */
+    margin: 0;
+    padding: 0;
+}
+
+/* Garante que o Spinner não tenha margens que o empurrem */
+#loadingGeral .spinner-border {
+    margin: 0 auto !important;
+}
+
+/* Garante que o parágrafo ocupe a largura toda e centralize o texto */
+#loadingGeral p {
+    width: 100%;
+    text-align: center !important;
+    margin-top: 15px !important;
+    margin-left: 0 !important;
+}
+
+</style>
+</head>
+
+<body>
+
+  <div id="telaLogin" class="text-center" style="display: none; padding-top: 50px;">
+    <h6 class="fw-bold mb-1">Painel do profissional</h6>
+    <p class="text-muted small mb-4">Digite seu pin de 4 dígitos</p>
+
+    <div class="pin-dots-container d-flex justify-content-center gap-3 mb-4" id="pinDisplay">
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+    </div>
+
+    <div class="teclado-pin mx-auto" style="max-width: 280px;">
+      <button class="btn-pin" onclick="addPin('1')">1</button>
+      <button class="btn-pin" onclick="addPin('2')">2</button>
+      <button class="btn-pin" onclick="addPin('3')">3</button>
+      <button class="btn-pin" onclick="addPin('4')">4</button>
+      <button class="btn-pin" onclick="addPin('5')">5</button>
+      <button class="btn-pin" onclick="addPin('6')">6</button>
+      <button class="btn-pin" onclick="addPin('7')">7</button>
+      <button class="btn-pin" onclick="addPin('8')">8</button>
+      <button class="btn-pin" onclick="addPin('9')">9</button>
+      <button class="btn-pin text-danger" onclick="limparPin()"><i class="bi bi-backspace"></i></button>
+      <button class="btn-pin" onclick="addPin('0')">0</button>
+      <button class="btn-pin text-success" onclick="validarPin()"><i class="bi bi-check-lg"></i></button>
+    </div>
+</div>
+
+<div id="appProfissional" style="display: none;">
+    <div class="header-app d-flex justify-content-between align-items-center p-3 shadow-sm bg-white">
+      <div>
+        <h6 class="fw-bold m-0 text-primary" id="nomeProfTopo">Olá</h6>
+        <small id="dataHojeTopo" class="text-muted"></small>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-danger btn-sm border-0" onclick="logout()">
+          <i class="bi bi-box-arrow-right me-1"></i> Sair
+        </button>
+      </div>
+    </div>
+    </div>
+
+<div id="loadingGeral">
+    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+    <p class="text-muted fw-bold small mt-3" style="letter-spacing: 1px;">CARREGANDO...</p>
+</div>
+
+<div id="telaLogin" class="text-center" style="display: none !important;">
+   </div>
+
+<div id="appProfissional" style="display: none !important;">
+   </div>
+
+    <div id="menuPrincipalProfissional" class="p-3">
+        <div class="perfil-header text-center py-4">
+          <img id="fotoProfissional" 
+              src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" 
+              alt="Foto" 
+              class="rounded-circle border border-3 border-primary shadow" 
+              style="width: 100px; height: 100px; object-fit: cover;">
+          <h2 id="nomeProfCentral" class="mt-3 fw-bold h4">NOME DO PROFISSIONAL</h2>
+          <p id="statusProf" class="text-muted small">Profissional Verificado</p>
+        </div>
+      </div>
+
+      <div class="grid-botoes d-grid gap-3">
+        <button onclick="abrirEditarPerfil()" class="btn btn-light p-3 border shadow-sm text-start d-flex align-items-center gap-3">
+          <i class="bi bi-person-gear fs-4 text-primary"></i> 
+          <div><strong>Editar Perfil</strong><br><small class="text-muted">Fotos e dados</small></div>
+        </button>
+        
+        <button onclick="abrirMeusDias()" class="btn btn-light p-3 border shadow-sm text-start d-flex align-items-center gap-3">
+          <i class="bi bi-calendar-check fs-4 text-primary"></i> 
+          <div><strong>Minha Agenda / Extratos</strong><br><small class="text-muted">Gerenciar seus dias</small></div>
+        </button>
+        
+        <button onclick="mostrarAgendaCompleta()" class="btn btn-primary p-3 shadow text-start d-flex align-items-center gap-3">
+          <i class="bi bi-calendar3 fs-4 text-white"></i> 
+          <div><strong>Ver Agenda / Agendados</strong><br><small class="text-white-50">Lista de atendimentos</small></div>
+        </button>
+      </div>
+    </div>
+
+    <div id="containerAgenda" style="display:none;" class="p-2">
+      <div class="d-flex justify-content-between align-items-center mb-2 px-2">
+        <button onclick="voltarAoMenu()" class="btn btn-sm btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</button>
+        <button class="btn btn-sm btn-primary" onclick="carregarAgenda()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+      </div>
+      <div id="listaAgenda" class="mt-2">
+        </div>
+    </div>
+  </div>
+
+<div class="modal fade" id="modalComanda" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-md">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 20px;">
+      
+      <div class="modal-header bg-dark text-white" style="border-radius: 20px 20px 0 0; border-bottom: none;">
+        <h5 class="modal-title fs-6 fw-bold">
+          <i class="bi bi-receipt-cutoff me-2"></i>AGENDAMENTO: <span id="nomeClienteComanda" class="text-info"></span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body p-3">
+        <div id="containerAcoesComanda">
+          <div class="mb-2 p-2" style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px;">
+  <label class="fw-bold text-secondary mb-1" style="font-size: 0.7rem;">
+    <i class="bi bi-upc-scan me-1"></i> BIPAR PRODUTO (CÓDIGO DE BARRAS)
+  </label>
+  <div class="input-group input-group-sm">
+    <input type="number" id="codigoBarrasInput" class="form-control bg-white border-primary" 
+           placeholder="Aguardando bipagem..." 
+           inputmode="numeric"
+           style="font-family: 'Courier New', Courier, monospace; font-weight: bold; font-size: 0.85rem;"
+           oninput="if(this.value.length >= 13) buscarProdutoPeloLeitor(this.value)">
+    
+    <button class="btn btn-primary" type="button" 
+            onclick="buscarProdutoPeloLeitor(document.getElementById('codigoBarrasInput').value)">
+      <i class="bi bi-arrow-right-short" style="font-size: 1.2rem;"></i>
+    </button>
+  </div>
+  <div id="msgFeedbackLeitor" class="mt-1 text-primary fw-bold" style="display:none; font-size: 0.65rem;">Procurando produto...</div>
+</div>
+
+          <div class="mb-2">
+            <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;"><i class="bi bi-scissors me-1"></i> ADICIONAR SERVIÇO CADASTRADO</label>
+            <div class="input-group input-group-sm">
+              <select id="selectServicosComanda" class="form-select border-primary fw-bold" style="font-size: 0.8rem;">
+                <option value="">Carregando serviços...</option>
+              </select>
+              <button class="btn btn-primary" onclick="adicionarServicoPeloSelect()">
+                <i class="bi bi-plus-lg"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3 align-items-end"> 
+            <div class="col-7">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;">Item Manual / Consumo</label>
+              <input type="text" id="itemComandaNome" class="form-control form-control-sm border-secondary-subtle" 
+                    placeholder="Ex: Cerveja, Café..." 
+                    style="font-size: 0.8rem;">
+            </div>
+            
+            <div class="col-5">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;">Valor (R$)</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light" style="font-size: 0.7rem;">R$</span>
+                <input type="number" id="itemComandaPreco" class="form-control border-secondary-subtle" 
+                      placeholder="0,00" style="font-size: 0.8rem;">
+                <button class="btn btn-dark" type="button" onclick="adicionarItemComandaManual()">
+                  <i class="bi bi-plus-lg"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 160px; border: 1px solid #f1f5f9; border-radius: 8px;">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr style="font-size: 0.65rem; text-transform: uppercase;">
+                <th class="ps-3">Item / Produto / Serviço</th>
+                <th width="90" class="text-end pe-3">Preço</th>
+                <th width="40" id="colunaAcaoRemover"></th>
+              </tr>
+            </thead>
+            <tbody id="listaItensComanda" style="font-size: 0.75rem;"></tbody>
+          </table>
+        </div>
+
+        <div class="row g-2 mt-3 align-items-end">
+          <div class="col-7" style="display: none !important;"> <div id="containerPagamento" class="p-2 rounded-3 border">
+              <select id="formaPagamento">
+                <option value="Dinheiro" selected>Dinheiro</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="col-12"> <div class="p-2 rounded-3 text-center" style="background: #1e293b; height: 62px; display: flex; flex-direction: column; justify-content: center;">
+              <span class="fw-bold text-light opacity-75" style="font-size: 0.6rem;">VALOR TOTAL DO AGENDAMENTO</span>
+              <span class="mb-0 fw-bolder text-white" id="totalComanda" style="font-size: 1.1rem;">R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="footerComanda" class="modal-footer border-0 bg-light p-3 justify-content-center" style="border-radius: 0 0 20px 20px;">
+          <button type="button" id="btnFinalizarComanda" style="display: none !important;"></button>
+          
+          <button type="button" 
+                  id="btnSalvarRascunho"
+                  class="btn btn-primary fw-bold w-100 shadow-sm" 
+                  style="border-radius: 10px; padding: 10px;" 
+                  onclick="salvarComandaSemFinalizar()">
+            <i class="bi bi-save me-2"></i>ATUALIZAR AGENDAMENTO E TIMELINE
+          </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalEditarPerfil" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm"> <div class="modal-content border-0 shadow-lg" style="border-radius: 15px;">
+      
+      <div class="modal-header bg-white border-0 pb-0">
+        <h6 class="modal-title fw-bold text-dark" style="font-size: 0.95rem;">
+          <i class="bi bi-person-gear me-2 text-primary"></i>Editar meu perfil
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+      </div>
+
+      <div class="modal-body p-3">
+        <form id="formEdicaoPerfil">
+          <div class="text-center mb-3">
+            <div id="previewFotoPerfil" class="mx-auto shadow-sm border" 
+                 style="width: 90px; height: 90px; border-radius: 50%; overflow: hidden; background: #f8f9fa;">
+               <img id="imgPreviewPerfil" src="" style="width: 100%; height: 100%; object-fit: cover;">
+            </div>
+            <label for="inputFotoPerfil" class="btn btn-link btn-sm mt-1 text-decoration-none" style="font-size: 0.75rem;">
+              <i class="bi bi-camera me-1"></i> Alterar foto
+            </label>
+            <input type="file" id="inputFotoPerfil" accept="image/*" style="display:none" onchange="previewNovaFoto(this)">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label mb-1 text-muted" style="font-size: 0.75rem; font-weight: 600;">Nome completo</label>
+            <input type="text" id="editNomeProf" class="form-control form-control-sm border-light-subtle bg-light" 
+                   style="font-size: 0.85rem; border-radius: 8px;" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label mb-1 text-muted" style="font-size: 0.75rem; font-weight: 600;">Telefone / Whatsapp</label>
+            <input type="tel" id="editTelProf" class="form-control form-control-sm border-light-subtle bg-light" 
+                   style="font-size: 0.85rem; border-radius: 8px;" placeholder="(00) 00000-0000">
+          </div>
+          
+          <input type="hidden" id="editFotoUrl">
+        </form>
+      </div>
+
+      <div class="modal-footer border-0 p-3 pt-0 d-flex gap-2">
+        <button type="button" class="btn btn-light btn-sm w-100 text-muted" data-bs-dismiss="modal" style="font-size: 0.8rem; border-radius: 10px;">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm w-100 fw-bold" onclick="salvarAlteracoesPerfil()" style="font-size: 0.8rem; border-radius: 10px;">
+          <i class="bi bi-check-circle me-1"></i> Salvar alterações
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalAgendaProfissional" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 600px; margin: 10px auto;">
+    <div class="modal-content modal-premium border-0 shadow-lg" style="border-radius: 15px; overflow: hidden;">
+      
+      <div class="modal-header border-0 pb-0 pt-3 px-3">
+        <h6 class="fw-bold mb-0" style="font-size: 1rem;">Gestão profissional</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size: 0.75rem;"></button>
+      </div>
+
+      <div class="modal-body p-0">
+          <ul class="nav nav-tabs nav-fill border-bottom" id="tabsAgendaProf">
+            <li class="nav-item">
+              <button class="nav-link active fw-bold py-2 d-flex align-items-center justify-content-center gap-2" 
+                      data-bs-toggle="tab" data-bs-target="#conteudo-escala" style="font-size: 0.75rem;">
+                <i class="bi bi-calendar3" style="font-size: 0.9rem;"></i>
+                <span>Agenda</span>
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link fw-bold py-2 d-flex align-items-center justify-content-center gap-2" 
+                      data-bs-toggle="tab" data-bs-target="#conteudo-extrato" 
+                      onclick="carregarExtratoProfissional()" style="font-size: 0.75rem;">
+                <i class="bi bi-card-list" style="font-size: 1rem;"></i>
+                <span>Extrato</span>
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content">
+    <div class="tab-pane fade show active p-3" id="conteudo-escala">
+        
+        <div class="text-center mb-3">
+            <h6 class="fw-bold text-dark mb-1" style="font-size: 0.9rem;">Sua agenda aberta</h6>
+            <p class="text-muted mb-2" style="font-size: 11px;">Dias de atendimento confirmados</p>
+            
+            <div class="d-flex justify-content-center">
+                <select id="seletor_mes_escala" class="form-select form-select-sm border-0 bg-light shadow-sm text-center" 
+                        style="max-width: 180px; border-radius: 8px; font-size: 11px; font-weight: 600; padding: 6px;" 
+                        onchange="gerarEMarcarEscala()">
+                </select>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-center mb-3">
+            <div id="grid_escala_dias" style="width: 100%; max-width: 300px;">
+                </div>
+        </div>
+        
+        <div class="text-center">
+            <span class="badge rounded-pill px-3 py-1" style="background: #eef2ff; color: #4f46e5; font-size: 9px;">
+                <i class="bi bi-info-circle me-1"></i> Dias com agendamento liberado
+            </span>
+        </div>
+    </div>
+
+    <div class="tab-pane fade p-3" id="conteudo-extrato">
+        <div class="card border-0 mb-3 shadow-sm text-white" style="background: linear-gradient(135deg, #16a34a, #15803d); border-radius: 12px;">
+            <div class="card-body p-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="badge rounded-pill bg-white text-success px-2 py-1 fw-bold" id="resumo_extrato" style="font-size: 10px;">0 serviços</span>
+                </div>
+                <div class="text-end">
+                    <span style="font-size: 12px; opacity: 0.85; display: block;">Total acumulado</span>
+                    <h5 class="fw-bold mb-0" id="valor_total_extrato" style="font-size: 1.2rem;">R$ 0,00</h5>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-2 ps-1">
+            <h6 class="fw-bold text-dark mb-0" style="font-size: 0.85rem;">Histórico detalhado</h6>
+        </div>
+
+        <div class="table-responsive" style="max-height: 250px; border: 1px solid #f1f5f9; border-radius: 10px;">
+            <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.75rem;">
+                <thead class="bg-light sticky-top">
+                    <tr class="text-muted" style="font-size: 9px;">
+                        <th class="ps-2 py-2">Data</th>
+                        <th class="py-2">Cliente</th>
+                        <th class="py-2">Serviço</th>
+                        <th class="pe-2 py-2 text-end">Valor</th>
+                    </tr>
+                </thead>
+                <tbody id="lista_servicos_prof"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+
+<?!= HtmlService.createHtmlOutputFromFile('mensagemglobal').getContent(); ?>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+
+/* ========================================
+    1. VARIÁVEIS GLOBAIS
+======================================== */  
+//let pinDigitado = "";
+//let profissionalLogado = null;
+let agendaHoje = [];
+let itensComandaAtual = [];
+let idAgendamentoAtual = "";
+let listaServicosGlobal = []; // Isso deve ser preenchido ao iniciar o app
+let telefoneProfissionalLogado = ""; // Nova variável para guardar o telefone
+var pinDigitado = "";
+var profissionalLogado = "";
+let idProfissionalLogado = ""; 
+let dadosCompletosProf = {}; // Objeto para guardar Categoria, Escala e Status
+
+function formatarMoeda(valor) {
+  // 1. Garante que o valor seja um número
+  let num = parseFloat(valor);
+
+  // 2. Se o valor estiver vindo "multiplicado" (ex: 51735), dividimos por 100
+  // APENAS se o seu banco salvar em centavos. 
+  // Se o erro for apenas na exibição, use a lógica abaixo:
+  if (isNaN(num)) return "R$ 0,00";
+
+  return num.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL'
+  });
+}
+
+function mostrarAgendaCompleta() {
+  // 1. Esconde a Foto e o Nome (id="menuPrincipalProfissional")
+  document.getElementById("menuPrincipalProfissional").style.display = "none";
+  
+  // 2. Esconde o bloco de botões (classe ".grid-botoes")
+  const botoesMenu = document.querySelector(".grid-botoes");
+  if (botoesMenu) {
+    botoesMenu.style.setProperty("display", "none", "important");
+  }
+
+  // 3. Mostra o Container da Agenda
+  document.getElementById("containerAgenda").style.display = "block";
+  
+  // 4. Carrega os dados (Sua função que já funciona)
+  carregarAgenda(); 
+}
+
+function voltarAoMenu() {
+  // 1. Esconde a Agenda
+  document.getElementById("containerAgenda").style.display = "none";
+  
+  // 2. Mostra a Foto e Nome de volta
+  document.getElementById("menuPrincipalProfissional").style.display = "block";
+  
+  // 3. Mostra os botões de volta como GRID
+  const botoesMenu = document.querySelector(".grid-botoes");
+  if (botoesMenu) {
+    botoesMenu.style.setProperty("display", "grid", "important");
+  }
+}
+
+function abrirMeusDias() {
+    if (!idProfissionalLogado) {
+        alert("Sessão expirada. Faça login novamente.");
+        return;
+    }
+
+    const modalElement = document.getElementById('modalAgendaProfissional');
+    const seletor = document.getElementById('seletor_mes_escala');
+    
+    // LIMPA O SELETOR ANTES DE BUSCAR: Isso força o JS a criar as opções novas
+    if (seletor) seletor.innerHTML = ""; 
+
+    bootstrap.Modal.getOrCreateInstance(modalElement).show();
+    
+    document.getElementById("grid_escala_dias").innerHTML = `
+        <div class="text-center p-4">
+            <div class="spinner-border text-primary" style="width: 1.5rem; height: 1.5rem;"></div>
+            <br><small class="text-muted">Sincronizando agenda...</small>
+        </div>`;
+
+    // BUSCA OS DADOS FRESCOS DO GOOGLE SHEETS
+    google.script.run.withSuccessHandler(function(prof) {
+        if (prof) {
+            // Atualiza a variável global com o que acabou de ser salvo no PC
+            window.dadosCompletosProf = prof; 
+            
+            console.log("Sincronização concluída com novos dados.");
+
+            // Reconstrói o seletor do zero com os novos meses/anos
+            inicializarEscala(); 
+        }
+    }).buscarProfissionalPorId(idProfissionalLogado);
+}
+
+// Função que abre a tela de escala (Chamada ao clicar na aba ou botão)
+function inicializarEscala() {
+    const seletor = document.getElementById('seletor_mes_escala');
+    if (!seletor) return;
+
+    // LIMPEZA TOTAL: Garante que os meses antigos saiam para os novos entrarem sem F5
+    seletor.innerHTML = ""; 
+    
+    const mesesNomes = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    
+    // 1. Pega os dados globais (que foram atualizados no abrirMeusDias)
+    const escalaRaw = window.dadosCompletosProf ? window.dadosCompletosProf.escala : "";
+    let escalaObj = {};
+
+    try {
+        // Converte o texto da planilha em objeto real
+        escalaObj = typeof escalaRaw === 'string' ? JSON.parse(escalaRaw) : (escalaRaw || {});
+    } catch(e) { 
+        console.error("Erro ao processar JSON da escala:", e);
+        escalaObj = {}; 
+    }
+
+    // 2. Mapeia todas as chaves existentes (Ex: "2026-6", "2027-1"...)
+    let chavesExistentes = Object.keys(escalaObj);
+
+    // 3. Garante que o mês ATUAL do calendário apareça na lista, mesmo se não houver escala salva
+    const hoje = new Date();
+    const chaveAtual = `${hoje.getFullYear()}-${hoje.getMonth() + 1}`;
+    
+    if (!chavesExistentes.includes(chaveAtual)) {
+        chavesExistentes.push(chaveAtual);
+    }
+
+    // 4. ORDENAÇÃO CRONOLÓGICA: Resolve o problema de meses fora de ordem ou anos diferentes
+    chavesExistentes.sort((a, b) => {
+        const [anoA, mesA] = a.split('-').map(Number);
+        const [anoB, mesB] = b.split('-').map(Number);
+        // Se o ano for diferente, ordena pelo ano. Se for igual, ordena pelo mês.
+        return anoA !== anoB ? anoA - anoB : mesA - mesB;
+    });
+
+    // 5. Preenche o HTML do Seletor dinamicamente
+    chavesExistentes.forEach(chave => {
+        const partes = chave.split('-');
+        if (partes.length < 2) return; // Pula chaves inválidas
+
+        const ano = parseInt(partes[0]);
+        const mes = parseInt(partes[1]);
+        
+        let opt = document.createElement('option');
+        opt.value = chave;
+        opt.innerText = `${mesesNomes[mes - 1]} / ${ano}`;
+        
+        // Mantém o mês atual selecionado visualmente ao abrir
+        if (chave === chaveAtual) opt.selected = true;
+        
+        seletor.appendChild(opt);
+    });
+
+    // 6. Desenha o grid de dias para o mês que ficou selecionado no topo
+    gerarEMarcarEscala();
+}
+
+// 2. Função Gerar e Marcar (Ajustada para o formato do PC)
+function gerarEMarcarEscala() {
+    const grid = document.getElementById('grid_escala_dias');
+    const seletor = document.getElementById('seletor_mes_escala');
+    if (!seletor || !grid) return;
+
+    // 1. Pega os valores do seletor (Formato: ANO-MES)
+    const partes = seletor.value.split('-');
+    if (partes.length < 2) return;
+    
+    const ano = parseInt(partes[0]);
+    const mes = parseInt(partes[1]);
+    
+    grid.innerHTML = "";
+
+    // 2. Cabeçalho dos dias da semana
+    const diasSemana = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+    diasSemana.forEach(d => {
+        const span = document.createElement('div');
+        span.className = "header-dia";
+        span.innerText = d;
+        grid.appendChild(span);
+    });
+
+    // 3. Alinhamento do primeiro dia do mês
+    const primeiroDiaSemana = new Date(ano, mes - 1, 1).getDay();
+    for (let i = 0; i < primeiroDiaSemana; i++) {
+        grid.appendChild(document.createElement('div'));
+    }
+
+    // 4. Lógica de Busca na Escala (Sincronizada com o PC)
+    let diasSalvos = [];
+    // Usamos window. para garantir acesso à variável global carregada no abrirMeusDias
+    const dados = window.dadosCompletosProf;
+
+    if (dados && dados.escala) {
+        try {
+            const escalaObj = typeof dados.escala === 'string' ? 
+                              JSON.parse(dados.escala) : 
+                              dados.escala;
+            
+            const chaveMes = `${ano}-${mes}`;
+            const diasString = escalaObj[chaveMes] || "";
+            
+            // Converte a string "1,2,3" em array, limpando espaços
+            diasSalvos = diasString.toString().split(',')
+                                   .map(d => d.trim())
+                                   .filter(d => d !== "");
+        } catch (e) {
+            // Fallback para o caso de a escala não ser um JSON (segurança)
+            console.error("Erro ao processar JSON da escala:", e);
+            diasSalvos = dados.escala.toString().split(',').map(d => d.trim());
+        }
+    }
+
+    // 5. Renderização dos dias no Grid
+    const ultimoDia = new Date(ano, mes, 0).getDate();
+    for (let dia = 1; dia <= ultimoDia; dia++) {
+        const div = document.createElement('div');
+        const diaStr = dia.toString();
+        
+        // Verifica se o dia está marcado na planilha
+        const estaNaEscala = diasSalvos.includes(diaStr);
+        
+        // Aplica a classe selecionado se o dia estiver na escala
+        div.className = `dia-escala ${estaNaEscala ? 'selecionado' : ''}`;
+        div.innerText = dia;
+        
+        grid.appendChild(div);
+    }
+}
+
+// Função para coletar os dias selecionados e enviar para o .gs
+function salvarEscalaAutomatico() {
+    const selecionados = Array.from(document.querySelectorAll('.dia-escala.selecionado'))
+                              .map(el => el.innerText);
+    
+    const escalaString = selecionados.join(',');
+    
+    // Atualiza o objeto global para não perder os dados nas outras edições
+    dadosCompletosProf.escala = escalaString;
+
+    google.script.run
+        .withSuccessHandler(() => {
+            console.log("Escala salva!");
+            // Aqui você pode usar o UI.sucesso se quiser dar um feedback discreto
+        })
+        .atualizarApenasEscala(idProfissionalLogado, escalaString);
+}
+
+function carregarExtratoProfissional() {
+  const tbody = document.getElementById('lista_servicos_prof');
+  const totalEl = document.getElementById('valor_total_extrato'); 
+  const resumoEl = document.getElementById('resumo_extrato'); 
+
+  if (!profissionalLogado) return;
+
+  if(totalEl) totalEl.innerText = "R$ ...";
+  tbody.innerHTML = '<tr><td colspan="4" class="text-center py-5"><div class="spinner-border spinner-border-sm text-primary"></div></td></tr>';
+
+  google.script.run
+    .withSuccessHandler(function(servicos) {
+      tbody.innerHTML = "";
+      let somaTotal = 0;
+
+      if (!servicos || servicos.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-5 text-muted small">Nenhum serviço finalizado.</td></tr>';
+        if(totalEl) totalEl.innerText = "R$ 0,00";
+        if(resumoEl) resumoEl.innerText = "0 serviços";
+        return;
+      }
+
+      servicos.forEach(s => {
+          // 1. CORREÇÃO DO VALOR (Trava de segurança para valores sem vírgula)
+          let bruto = s.valor.toString().replace(/[R$\s]/g, ""); 
+          let valorNum;
+
+          if (bruto.includes(",") && bruto.includes(".")) {
+              valorNum = parseFloat(bruto.replace(/\./g, "").replace(",", "."));
+          } else if (bruto.includes(",")) {
+              valorNum = parseFloat(bruto.replace(",", "."));
+          } else {
+              valorNum = parseFloat(bruto);
+              // Se o valor for "51735", divide por 100 para virar "517.35"
+              if (valorNum > 2000) valorNum = valorNum / 100;
+          }
+
+          somaTotal += valorNum;
+          let dataExibicao = s.data.split("-").reverse().slice(0, 2).join("/");
+
+          // 2. MONTAGEM DA TABELA COM FONTE MENOR (style="font-size: 0.75rem;")
+          tbody.innerHTML += `
+            <tr style="font-size: 0.78rem; border-bottom: 1px solid #f1f5f9;">
+              <td class="ps-2 py-2 text-muted" style="width: 15%">${dataExibicao}</td>
+              <td class="py-2 text-dark fw-bold" style="width: 35%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                ${s.cliente.split(' ')[0]} ${s.cliente.split(' ')[1] || ''} 
+              </td>
+              <td class="py-2 text-muted small" style="width: 30%">${s.servico}</td>
+              <td class="pe-2 py-2 text-end fw-bold text-primary" style="width: 20%">
+                ${valorNum.toLocaleString('pt-BR', {minimumFractionDigits: 2})}
+              </td>
+            </tr>
+          `;
+        });
+
+      // --- EXIBIÇÃO DO TOTAL ---
+      if(totalEl) {
+        totalEl.innerText = somaTotal.toLocaleString('pt-BR', { 
+          style: 'currency', 
+          currency: 'BRL' 
+        });
+      }
+      
+      if(resumoEl) {
+        resumoEl.innerText = `${servicos.length} ${servicos.length === 1 ? 'serviço' : 'serviços'}`;
+      }
+    })
+    .buscarExtratoConcluido(profissionalLogado);
+}
+
+/* Abre o Modal carregando os dados que já temos no 'res' do login */
+function abrirEditarPerfil() {
+  // Se não tiver o ID, não adianta continuar
+  if (!idProfissionalLogado) {
+    alert("Erro: Faça login novamente para editar seu perfil.");
+    return;
+  }
+
+  // Busca os dados atualizados (Telefone, Nome, etc) do servidor
+  google.script.run
+    .withSuccessHandler(function(prof) {
+      if (prof) {
+        // 1. Preenche os campos do modal com os dados da planilha
+        document.getElementById('editNomeProf').value = prof.nome || "";
+        document.getElementById('editTelProf').value = prof.telefone || "";
+        
+        // 2. Ajusta o preview da foto no modal
+        const imgPreview = document.getElementById('imgPreviewPerfil');
+        if(imgPreview) {
+          imgPreview.src = document.getElementById('fotoProfissional').src;
+        }
+
+        // 3. ABRE O MODAL (Garante que o Bootstrap encontre o elemento)
+        const modalEl = document.getElementById('modalEditarPerfil');
+        if (modalEl) {
+           const bootstrapModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+           bootstrapModal.show();
+        }
+      }
+    })
+    .withFailureHandler(function(err) {
+      console.error("Erro ao carregar dados:", err);
+    })
+    .buscarProfissionalPorId(idProfissionalLogado);
+}
+
+function abrirAgendaProfissional() {
+    // 1. Esconde o Menu de Botões (Editar Perfil, Minha Agenda, etc)
+    const menuPrincipal = document.getElementById('menu_principal_perfil'); // Ajuste o ID se for outro
+    if (menuPrincipal) menuPrincipal.style.display = 'none';
+
+    // 2. Mostra o Container da Agenda e os botões de navegação
+    const containerAgenda = document.getElementById('container_agenda_profissional');
+    if (containerAgenda) containerAgenda.style.display = 'block';
+
+    // 3. Mostra o cabeçalho de controle (Voltar / Atualizar)
+    const controlesAgenda = document.getElementById('controles_navegacao_agenda');
+    if (controlesAgenda) controlesAgenda.style.display = 'flex';
+
+    // 4. Carrega os dados reais
+    buscarAgendamentosDoDia(); 
+    
+    console.log("Agenda aberta, menu principal escondido.");
+}
+
+/* Mostra a foto antes de salvar (Preview local) */
+function previewNovaFoto(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    
+    reader.onload = function(e) {
+      const imgOriginal = new Image();
+      imgOriginal.src = e.target.result;
+      
+      imgOriginal.onload = function() {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Define o tamanho máximo da foto de perfil (300px é excelente)
+        const MAX_WIDTH = 300;
+        const MAX_HEIGHT = 300;
+        
+        let width = imgOriginal.width;
+        let height = imgOriginal.height;
+
+        // Mantém a proporção da foto
+        if (width > height) {
+          if (width > MAX_WIDTH) {
+            height *= MAX_WIDTH / width;
+            width = MAX_WIDTH;
+          }
+        } else {
+          if (height > MAX_HEIGHT) {
+            width *= MAX_HEIGHT / height;
+            height = MAX_HEIGHT;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        ctx.drawImage(imgOriginal, 0, 0, width, height);
+        
+        // A MÁGICA: Transforma a foto de 10MB em uma de ~30KB
+        // JPEG com 70% de qualidade
+        const fotoCompacta = canvas.toDataURL('image/jpeg', 0.7);
+        
+        // Atualiza o que o usuário vê e o que vai pro servidor
+        document.getElementById('imgPreviewPerfil').src = fotoCompacta;
+        document.getElementById('editFotoUrl').value = fotoCompacta;
+        
+        console.log("Foto otimizada com sucesso para upload mobile!");
+      };
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+/* Envia as alterações para o Google Apps Script */
+function salvarAlteracoesPerfil() {
+  const nomeNovo = document.getElementById('editNomeProf').value;
+  const telNovo  = document.getElementById('editTelProf').value;
+  const urlNova  = document.getElementById('editFotoUrl') ? document.getElementById('editFotoUrl').value : "";
+
+  // Objeto para o .gs (Preservando Categoria, Status, Escala e Pin)
+  const dadosParaPlanilha = {
+    id: idProfissionalLogado,
+    nome: nomeNovo,
+    telefone: telNovo,
+    categoria: dadosCompletosProf.cargo,
+    fotoNova: urlNova,
+    fotoVelha: document.getElementById('fotoProfissional').src,
+    status: dadosCompletosProf.status,
+    escala: dadosCompletosProf.escala,
+    pin: localStorage.getItem("pinProfissional")
+  };
+
+  // Chama o servidor
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (res.sucesso) {
+        // 1. ATUALIZAÇÃO VISUAL IMEDIATA
+        profissionalLogado = nomeNovo.toUpperCase();
+        telefoneProfissionalLogado = telNovo;
+
+        // Atualiza os textos na tela principal
+        if(document.getElementById("nomeProfCentral")) {
+           document.getElementById("nomeProfCentral").innerText = profissionalLogado;
+        }
+        if(document.getElementById("nomeProfTopo")) {
+           const primeiroNome = profissionalLogado.split(' ')[0];
+           document.getElementById("nomeProfTopo").innerText = "Olá, " + primeiroNome;
+        }
+
+        // Atualiza a foto se houver nova URL
+        if (urlNova) {
+          let linkTratado = urlNova;
+          if (linkTratado.includes("drive.google.com")) {
+            const idFoto = linkTratado.match(/[-\w]{25,}/);
+            if (idFoto) linkTratado = "https://lh3.googleusercontent.com/d/" + idFoto[0];
+          }
+          document.getElementById('fotoProfissional').src = linkTratado;
+        }
+
+        // 2. FECHA O MODAL DE EDIÇÃO
+        const modalEdicao = document.getElementById('modalEditarPerfil');
+        bootstrap.Modal.getInstance(modalEdicao).hide();
+
+        // 3. MOSTRA MENSAGEM NO PADRÃO MR SALÃO
+        UI.sucesso("Seus dados foram atualizados com sucesso!");
+
+      } else {
+        UI.erro("Não foi possível salvar: " + res.msg);
+      }
+    })
+    .withFailureHandler(function(err) {
+      console.error("Erro:", err);
+      UI.erro("Erro de conexão com o servidor.");
+    })
+    .salvarProfissional(dadosParaPlanilha);
+}
+
+/* ========================================
+    2. INICIALIZAÇÃO (ONLOAD) - VERSÃO MOBILE-READY
+======================================== */
+window.onload = function() {
+  const telaLogin = document.getElementById("telaLogin");
+  const appProf = document.getElementById("appProfissional");
+  const loader = document.getElementById("loadingGeral");
+  const menuPrincipal = document.getElementById("menuPrincipalProfissional");
+
+  // 1. GARANTE QUE O LOADER ESTEJA VISÍVEL E CENTRALIZADO
+  if (loader) {
+    loader.style.setProperty('display', 'flex', 'important');
+  }
+
+  // 2. ESCONDE TUDO COM SEGURANÇA
+  if (telaLogin) telaLogin.style.setProperty('display', 'none', 'important');
+  if (appProf) appProf.style.setProperty('display', 'none', 'important');
+  if (menuPrincipal) menuPrincipal.style.setProperty('display', 'none', 'important');
+
+  // 3. PEQUENO DELAY PARA O CELULAR (O segredo do sucesso no Mobile)
+  setTimeout(function() {
+    const pinSalvo = localStorage.getItem("pinProfissional");
+
+    if (pinSalvo && pinSalvo.length >= 3) {
+      pinDigitado = pinSalvo;
+      // Chama a validação automática
+      validarPin(true); 
+    } else {
+      // Se não tem PIN salvo, encerra o loader e mostra o login
+      if (loader) loader.style.setProperty('display', 'none', 'important');
+      if (telaLogin) {
+        telaLogin.style.setProperty('display', 'flex', 'important');
+      }
+      if (typeof limparPin === "function") limparPin();
+    }
+  }, 500); // 500ms é o tempo ideal para o motor do Google carregar no celular
+};
+
+/* ========================================
+    3. LOGOUT (AQUI É ONDE O FILHO CHORA)
+======================================== */
+function logout() {
+  UI.confirmar("Deseja realmente sair?", function() {
+    // 1. Mata os dados
+    localStorage.removeItem("pinProfissional");
+    pinDigitado = "";
+    profissionalLogado = "";
+
+    // 2. TROCA DE TELA MANUAL (Sem reload para não bugar)
+    document.getElementById("appProfissional").style.setProperty('display', 'none', 'important');
+    document.getElementById("telaLogin").style.setProperty('display', 'flex', 'important');
+    
+    // 3. Limpa o teclado
+    limparPin();
+    
+    // 4. Limpa qualquer lixo da agenda antiga que ficou na tela
+    const listaItens = document.getElementById("listaItensComanda");
+    if(listaItens) listaItens.innerHTML = "";
+    
+    console.log("Logout concluído sem refresh para evitar loops.");
+  });
+}
+
+/* ========================================
+    4. VALIDAÇÃO (LOGIN) - VERSÃO FINAL 
+======================================== */
+function validarPin(isAutomatico = false) {
+  if (!pinDigitado || pinDigitado.length < 3) return;
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      const loader = document.getElementById('loadingGeral');
+      const telaLogin = document.getElementById("telaLogin");
+      const appProf = document.getElementById("appProfissional");
+
+      if (res && res.sucesso) {
+        localStorage.setItem("pinProfissional", pinDigitado);
+        
+        idProfissionalLogado = res.id; 
+        profissionalLogado = res.nome;
+        telefoneProfissionalLogado = res.telefone || ""; 
+        dadosCompletosProf = res; 
+        
+        // 1. TROCA DE TELAS (UI)
+        // AJUSTE: Usando setProperty aqui também para garantir que suma!
+        if(loader) loader.style.setProperty('display', 'none', 'important');
+        
+        telaLogin.style.setProperty('display', 'none', 'important');
+        appProf.style.setProperty('display', 'block', 'important');
+        
+        if(document.getElementById("menuPrincipalProfissional")) {
+           document.getElementById("menuPrincipalProfissional").style.display = "block";
+        }
+        if(document.getElementById("containerAgenda")) {
+           document.getElementById("containerAgenda").style.display = "none";
+        }
+        
+        // 2. ATUALIZAÇÃO DOS NOMES
+        const nomeLimpo = res.nome.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        const primeiroNome = nomeLimpo.split(' ')[0];
+
+        if(document.getElementById("nomeProfTopo")) document.getElementById("nomeProfTopo").innerText = "Olá, " + primeiroNome;
+        if(document.getElementById("nomeProfCentral")) document.getElementById("nomeProfCentral").innerText = nomeLimpo;
+        if(document.getElementById("statusProf")) document.getElementById("statusProf").innerText = res.cargo || "Profissional verificado";
+        
+        // 3. ATUALIZAÇÃO DA FOTO
+        const campoFoto = document.getElementById("fotoProfissional");
+        if(campoFoto) {
+           let urlFinal = res.foto || "https://cdn-icons-png.flaticon.com/512/3135/3135715.png";
+           if(urlFinal.includes("drive.google.com")) {
+              const idFoto = urlFinal.match(/[-\w]{25,}/);
+              if(idFoto) urlFinal = "https://lh3.googleusercontent.com/d/" + idFoto[0];
+           }
+           campoFoto.src = urlFinal;
+           campoFoto.onerror = function() { this.src = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"; };
+        }
+
+        // 4. DATA NO HEADER
+        const hoje = new Date();
+        const dataFormatada = hoje.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" });
+        if(document.getElementById("dataHojeTopo")) document.getElementById("dataHojeTopo").innerText = dataFormatada;
+
+        // 5. CARGA DE DADOS
+        if (typeof gerarEMarcarEscala === "function") gerarEMarcarEscala(); 
+        if (typeof carregarExtratoProfissional === "function") carregarExtratoProfissional(); 
+
+      } else {
+        localStorage.removeItem("pinProfissional");
+        if (typeof limparPin === "function") limparPin();
+        
+        // ESCONDE O LOADER NO ERRO DE PIN
+        if (loader) loader.style.setProperty('display', 'none', 'important');
+        
+        telaLogin.style.setProperty('display', 'flex', 'important');
+        appProf.style.setProperty('display', 'none', 'important');
+        if (!isAutomatico) UI.erro("PIN Incorreto!");
+      }
+    })
+    .withFailureHandler(function(err) {
+      const loader = document.getElementById('loadingGeral');
+      // AJUSTE: Usando setProperty aqui também para evitar tela travada se a internet cair
+      if(loader) loader.style.setProperty('display', 'none', 'important');
+      
+      if (!isAutomatico) UI.erro("Erro de conexão.");
+      console.error("Erro Apps Script:", err);
+    })
+    .validarPinProfissional(pinDigitado);
+}
+
+/* ========================================
+    5. LÓGICA DO TECLADO PIN
+======================================== */
+function addPin(num) {
+  if (pinDigitado.length < 4) {
+    pinDigitado += num;
+    atualizarInterfacePin();
+    
+    // Quando atingir os 4 dígitos, valida automaticamente após um breve delay
+    if (pinDigitado.length === 4) {
+      setTimeout(() => validarPin(false), 200);
+    }
+  }
+}
+
+function atualizarInterfacePin() {
+  const dots = document.querySelectorAll('.pin-dot');
+  dots.forEach((dot, i) => {
+    dot.classList.toggle('active', i < pinDigitado.length);
+  });
+}
+
+function limparPin() {
+  pinDigitado = "";
+  const dots = document.querySelectorAll('.pin-dot');
+  dots.forEach(dot => dot.classList.remove('active'));
+}
+
+function carregarServicosBase(){
+  google.script.run.withSuccessHandler(servs => {
+    const sel = document.getElementById('selectServicos');
+    servs.forEach(s => {
+      sel.innerHTML += `<option value='${JSON.stringify({nome:s.nome, preco:s.preco})}'>${s.nome}</option>`;
+    });
+  }).buscarListaServicos();
+}
+
+/* ========================================
+   3. CARREGAR CARDS (Usa buscarAgendamentos)
+======================================== */
+function carregarAgenda(){
+  const container = document.getElementById("listaAgenda");
+  container.innerHTML = '<div class="text-center p-5"><div class="spinner-border text-primary"></div><br><small>Sincronizando...</small></div>';
+
+  google.script.run.withSuccessHandler(function(todosAgendamentos){
+    const hojeData = new Date().toISOString().split('T')[0]; // Formato yyyy-mm-dd
+    
+    // FILTRO: Filtra por PROFISSIONAL e por DATA DE HOJE
+    agendaHoje = todosAgendamentos.filter(a => {
+      const mesmoProf = a.profissional.trim().toLowerCase() === profissionalLogado.trim().toLowerCase();
+      const eHoje = a.data === hojeData;
+      return mesmoProf && eHoje;
+    });
+
+    renderizarCards();
+  }).buscarAgendamentos(); // ESSA É A FUNÇÃO QUE VOCÊ TEM NO .GS
+}
+
+function renderizarCards() {
+  const container = document.getElementById("listaAgenda");
+
+  if (!agendaHoje || agendaHoje.length === 0) {
+    container.innerHTML = '<div class="text-center p-5 text-muted small">Você não tem horários para hoje.</div>';
+    return;
+  }
+
+  // Ordena por hora
+  agendaHoje.sort((a, b) => (a.hora || "").localeCompare(b.hora || ""));
+
+  container.innerHTML = agendaHoje.map(a => {
+    // Lógica de cores baseada no status (Blindado para evitar erros de acentuação)
+    const statusLimpo = (a.status || "Agendado").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    
+    let corBorda = "#4f46e5"; // Roxo padrão (Agendado)
+    let corFundo = "#ffffff";
+    let textoStatus = "";
+
+    if (statusLimpo === "concluido") {
+      corBorda = "#10b981"; // Verde
+      corFundo = "#f0fdf4";
+      textoStatus = '<i class="bi bi-check-all ms-1"></i>';
+    } else if (statusLimpo === "cancelado") {
+      corBorda = "#ef4444"; // Vermelho
+      corFundo = "#fef2f2";
+    }
+
+    return `
+      <div class="agenda-card" 
+           onclick="abrirComandaMobile('${a.id}')" 
+           style="border-left: 6px solid ${corBorda}; background-color: ${corFundo}; transition: 0.2s;">
+        
+        <div style="flex: 1;">
+          <div class="fw-800" style="color:#1e293b; font-size: 0.95rem;">
+            ${a.cliente.toUpperCase()}
+          </div>
+          <div class="text-muted" style="font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">
+            <i class="bi bi-scissors" style="font-size: 0.7rem;"></i> 
+            ${a.servico}
+          </div>
+        </div>
+
+        <div class="text-end">
+          <div class="fw-900 text-primary" style="font-size: 0.9rem;">
+            ${a.hora} ${textoStatus}
+          </div>
+          <small class="text-muted" style="font-size: 0.65rem; text-transform: uppercase; font-weight: 700;">
+            ${a.status || 'Agendado'}
+          </small>
+        </div>
+        
+      </div>
+    `;
+  }).join('');
+}
+
+/* ========================================
+   4. COMANDA (Usa buscarAgendamentoPorId)
+======================================== */
+function abrirComandaMobile(id) {
+  // 1. Localiza os dados do card clicado na memória do celular
+  const agendamento = agendaHoje.find(a => a.id == id);
+  if (!agendamento) return;
+
+  const nomeCliente = agendamento.cliente;
+  const servicoOriginal = agendamento.servico;
+  const valorOriginal = agendamento.valor || "0,00";
+
+  idAgendamentoAtual = id;
+
+  google.script.run
+    .withSuccessHandler(function(resposta) {
+      const statusPlanilha = (resposta.status || "").toString().trim();
+      const jaConcluido = (statusPlanilha === "Concluído");
+
+      // Ajusta IDs do Modal Premium Mobile
+      const elNome = document.getElementById('nomeClienteComanda');
+      const acoes = document.getElementById('containerAcoesComanda');
+      const btnManter = document.getElementById('btnSalvarRascunho');
+      const btnFinalizar = document.getElementById('btnFinalizarComanda');
+
+      if (jaConcluido) {
+        // MODO LEITURA (IGUAL AO SEU CÓDIGO)
+        if(elNome) elNome.innerText = nomeCliente.toUpperCase() + " (RECEBIDO)";
+        if(acoes) acoes.style.display = 'none';
+        if(btnManter) btnManter.style.display = 'none';
+        if(btnFinalizar) {
+           btnFinalizar.disabled = true;
+           btnFinalizar.innerText = "CONCLUÍDO";
+        }
+        itensComandaAtual = resposta.itens || [];
+      } else {
+        // MODO EDIÇÃO
+        if(elNome) elNome.innerText = nomeCliente.toUpperCase();
+        if(acoes) acoes.style.display = 'block';
+        if(btnManter) btnManter.style.display = 'block';
+        
+        // LÓGICA DE ITENS: Se não tem nada salvo, pega o do agendamento
+        if (resposta.itens && resposta.itens.length > 0) {
+          itensComandaAtual = resposta.itens;
+        } else {
+          // Limpa o valor R$ para virar número
+          let v = valorOriginal.toString().replace("R$", "").trim().replace(/\./g, "").replace(',', '.');
+          itensComandaAtual = [{ 
+            nome: servicoOriginal.toUpperCase(), 
+            preco: parseFloat(v) || 0, 
+            tipo: 'Serviço' 
+          }];
+        }
+      }
+
+      // Desenha a tabela e carrega o Select de serviços
+      renderizarItensComanda(); 
+      carregarServicosNoSelect();
+
+      // Abre o modal
+      const modalEl = document.getElementById('modalComanda');
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    })
+    .buscarItensComandaSalva(id);
+}
+
+function renderizarItensComanda() {
+  // Tenta encontrar o corpo da tabela usando o ID do modal novo ou do antigo
+  const tbody = document.getElementById("listaItensComanda") || document.getElementById("listaItens");
+  
+  if (!tbody) {
+    console.error("ERRO: O elemento da tabela (listaItensComanda) não foi encontrado no HTML.");
+    return;
+  }
+
+  tbody.innerHTML = "";
+  let total = 0;
+
+  if (itensComandaAtual.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted small p-3">Nenhum item lançado.</td></tr>';
+  } else {
+    itensComandaAtual.forEach((it, index) => {
+      const valor = parseFloat(it.preco) || 0;
+      total += valor;
+      
+      tbody.innerHTML += `
+        <tr>
+          <td class="ps-3">
+            <div class="fw-bold" style="font-size:0.85rem;">${it.nome}</div>
+            <small class="text-muted" style="font-size:0.65rem;">${it.tipo || 'Item'}</small>
+          </td>
+          <td class="text-end pe-3 fw-bold" style="font-size:0.85rem;">R$ ${valor.toFixed(2).replace('.',',')}</td>
+          <td class="text-end pe-2">
+            <button class="btn btn-sm p-0" onclick="removerItem(${index})">
+              <i class="bi bi-trash text-danger" style="font-size:0.9rem;"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    });
+  }
+
+  // Atualiza o valor total no modal
+  const elTotal = document.getElementById("totalComanda");
+  if (elTotal) {
+    elTotal.innerText = "R$ " + total.toFixed(2).replace('.', ',');
+  }
+
+  // Habilita ou desabilita o botão de finalizar
+  const btnFinalizar = document.getElementById("btnFinalizarComanda");
+  if (btnFinalizar) {
+    btnFinalizar.disabled = (total <= 0);
+    btnFinalizar.style.opacity = (total <= 0) ? "0.5" : "1";
+  }
+}
+
+function salvarComandaMobile() {
+  const btn = document.querySelector('.btn-atualizar');
+  const agendamento = agendaHoje.find(a => a.id == idAgendamentoAtual);
+
+  // Calcula a duração total para a timeline esticar (conforme sua função pede)
+  const duracaoTotal = itensComandaAtual.reduce((acc, curr) => acc + (parseInt(curr.tempo) || 0), 0);
+
+  const dadosParaSalvar = {
+    idAgendamento: idAgendamentoAtual,
+    cliente: agendamento.cliente,
+    itens: itensComandaAtual,
+    duracaoTotal: duracaoTotal > 0 ? duracaoTotal : 30 // Mínimo 30min
+  };
+
+  btn.disabled = true;
+  btn.innerText = "SALVANDO...";
+
+  google.script.run
+    .withSuccessHandler(function() {
+      btn.disabled = false;
+      btn.innerText = "ATUALIZAR COMANDA";
+      alert("Comanda atualizada com sucesso!");
+      
+      // Fecha o modal
+      bootstrap.Modal.getInstance(document.getElementById('modalComanda')).hide();
+      carregarAgenda(); // Recarrega a lista para ver se a timeline mudou
+    })
+    .withFailureHandler(function(err) {
+      btn.disabled = false;
+      btn.innerText = "ATUALIZAR COMANDA";
+      alert("Erro ao salvar: " + err);
+    })
+    .salvarComandaTemporaria(dadosParaSalvar); // <--- Função do seu .gs
+}
+
+/* ========================================
+   CARREGAR SERVIÇOS NO SELECT DO MODAL
+======================================== */
+function carregarServicosNoSelect() {
+  google.script.run.withSuccessHandler(function(servicos) {
+    const select = document.getElementById("selectServicosComanda");
+    select.innerHTML = '<option value="">Selecione um serviço...</option>';
+    
+    servicos.forEach(s => {
+      // Criamos um objeto com os dados para facilitar a adição
+      const obj = JSON.stringify({ nome: s.nome, preco: s.preco, tempo: s.duracao });
+      select.innerHTML += `<option value='${obj}'>${s.nome} - R$ ${s.preco}</option>`;
+    });
+  }).buscarServicosParaSelect();
+}
+/* ========================================
+   ADICIONAR ITEM MANUAL (CERVEJA, CAFÉ, ETC)
+======================================== */
+function adicionarItemComandaManual() {
+  const nome = document.getElementById("itemComandaNome").value;
+  const preco = document.getElementById("itemComandaPreco").value;
+
+  if (!nome || !preco) {
+    alert("Informe o nome e o valor do item.");
+    return;
+  }
+
+  itensComandaAtual.push({
+    nome: nome.toUpperCase(),
+    preco: parseFloat(preco),
+    tipo: "Consumo",
+    tempo: 0
+  });
+
+  renderizarItensComanda();
+  
+  // Limpa campos
+  document.getElementById("itemComandaNome").value = "";
+  document.getElementById("itemComandaPreco").value = "";
+}
+/* ========================================
+   ADICIONAR SERVIÇO PELO SELECT
+======================================== */
+function carregarServicosNoSelect() {
+  const select = document.getElementById("selectServicosComanda");
+  if (!select) return; // Segurança caso o modal não esteja na tela
+
+  google.script.run
+    .withSuccessHandler(function(servicos) {
+      // Limpa e coloca a opção padrão
+      select.innerHTML = '<option value="">Adicionar serviço...</option>';
+      
+      servicos.forEach(s => {
+        // Criamos um objeto com os dados para o JavaScript usar depois
+        const dados = JSON.stringify({ 
+          nome: s.nome, 
+          preco: s.preco, 
+          tempo: s.duracao || 30 
+        });
+        
+        select.innerHTML += `<option value='${dados}'>${s.nome.toUpperCase()} - R$ ${s.preco}</option>`;
+      });
+    })
+    .buscarServicosParaSelect(); // Nome da função que você tem no seu .gs
+}
+/* ========================================
+   BUSCAR PRODUTO PELO LEITOR (BIPAR)
+======================================== */
+function buscarProdutoPeloLeitor(codigo) {
+  if (!codigo) return;
+  
+  const feedback = document.getElementById("msgFeedbackLeitor");
+  if (feedback) feedback.style.display = "block";
+
+  google.script.run
+    .withSuccessHandler(function(p) {
+      if (feedback) feedback.style.display = "none";
+      
+      if (p) {
+        // Adiciona à lista da comanda usando os nomes de campos que vêm do seu objeto produto
+        itensComandaAtual.push({
+          nome: p.nome,
+          preco: parseFloat(p.preco),
+          tipo: "Produto",
+          tempo: 0
+        });
+        
+        renderizarItensComanda(); 
+        document.getElementById("codigoBarrasInput").value = ""; 
+        document.getElementById("codigoBarrasInput").focus(); // Deixa pronto para o próximo bip
+      } else {
+        alert("Produto não cadastrado!");
+        document.getElementById("codigoBarrasInput").value = "";
+      }
+    })
+    .withFailureHandler(function(err) {
+       if (feedback) feedback.style.display = "none";
+       alert("Erro na busca: " + err);
+    })
+    .buscarProdutoPorCodigo(codigo); // <--- MUDADO PARA "Por" PARA FICAR IGUAL AO .GS
+}
+/* ============================================================
+   FUNÇÃO PARA ADICIONAR SERVIÇO (CHAMADA PELO BOTÃO DO MODAL)
+   ============================================================ */
+function adicionarServicoPeloSelect() {
+  // 1. Pega o elemento do select
+  const select = document.getElementById("selectServicosComanda");
+  
+  // 2. Verifica se algo foi selecionado
+  if (!select || !select.value) {
+    alert("Por favor, selecione um serviço na lista.");
+    return;
+  }
+
+  try {
+    // 3. Converte o texto JSON do value de volta para um objeto
+    const dados = JSON.parse(select.value);
+
+    // 4. Adiciona o serviço à lista da comanda (na memória do celular)
+    itensComandaAtual.push({
+      nome: dados.nome,
+      preco: parseFloat(dados.preco),
+      tipo: "Serviço",
+      tempo: parseInt(dados.tempo) || 30
+    });
+
+    // 5. Atualiza a tabela visual e o valor total
+    renderizarItensComanda();
+
+    // 6. Reseta o select para a opção inicial
+    select.value = "";
+    
+  } catch (e) {
+    console.error("Erro ao processar serviço:", e);
+    alert("Erro ao adicionar serviço. Verifique os dados.");
+  }
+}
+
+/* ========================================
+   REMOVER ITEM DA LISTA
+======================================== */
+function removerItem(index) {
+  itensComandaAtual.splice(index, 1);
+  renderizarItensComanda();
+}
+/* ========================================
+   SALVAR RASCUNHO (MANTER ABERTA) - AJUSTADO
+======================================== */
+function salvarComandaSemFinalizar() {
+  if (!itensComandaAtual || itensComandaAtual.length === 0) return;
+
+  // --- AJUSTE 1: SE A LISTA GLOBAL ESTIVER VAZIA, BUSCA NO SERVIDOR ---
+  if (!listaServicosGlobal || listaServicosGlobal.length === 0) {
+    console.log("⚠️ Lista Global vazia. Recuperando dados do servidor...");
+    google.script.run
+      .withSuccessHandler(function(servicos) {
+        listaServicosGlobal = servicos;
+        salvarComandaSemFinalizar(); // Reinicia a função agora com dados
+      })
+      .buscarServicos();
+    return; 
+  }
+
+  let duracaoTotal = 0;
+  let valorTotal = 0;
+  const padronizar = (t) => t ? t.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase() : "";
+
+  console.log("=== INÍCIO DA RASTREABILIDADE ===");
+
+  itensComandaAtual.forEach((item, index) => {
+    let tempoDoServico = 0;
+
+    if (item.tipo === 'Serviço') {
+      const nomeNaComanda = padronizar(item.nome);
+
+      // --- AJUSTE 2: BUSCA FLEXÍVEL (Encontra mesmo com pequenas diferenças) ---
+      const servicoEncontrado = listaServicosGlobal.find(s => {
+        const nomeNaLista = padronizar(s.nome);
+        return nomeNaLista === nomeNaComanda || nomeNaLista.includes(nomeNaComanda) || nomeNaComanda.includes(nomeNaLista);
+      });
+
+      if (servicoEncontrado) {
+        tempoDoServico = parseInt(servicoEncontrado.duracao || servicoEncontrado.tempo) || 30;
+        console.log(`✅ ACHOU: ${nomeNaComanda} -> ${tempoDoServico} min.`);
+      } else {
+        // Pega o tempo que já está no item ou 30 de segurança
+        tempoDoServico = parseInt(item.duracao || item.tempo) || 30;
+        console.log(`❌ NÃO ACHOU: ${nomeNaComanda}. Usando padrão: ${tempoDoServico} min.`);
+      }
+    }
+
+    item.duracao = tempoDoServico;
+    item.tempo = tempoDoServico;
+    duracaoTotal += tempoDoServico;
+    valorTotal += (parseFloat(item.preco) || 0);
+  });
+
+  console.log("🚀 TOTAL CALCULADO:", duracaoTotal);
+
+  // Parte do envio ajustada para evitar cliques duplos e garantir fluidez
+const btnSalvar = document.getElementById('btnSalvarRascunho');
+
+// 1. Feedback visual de carregamento
+if (btnSalvar) {
+  btnSalvar.disabled = true;
+  btnSalvar.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Salvando...';
+}
+
+google.script.run
+  .withSuccessHandler(() => {
+    // Segundo passo: Salvar itens na comanda temporária
+    google.script.run.withSuccessHandler(() => {
+      
+      // 2. Fecha o modal de edição
+      const modalElement = document.getElementById('modalComanda');
+      const modalInstance = bootstrap.Modal.getInstance(modalElement);
+      if (modalInstance) modalInstance.hide();
+
+      // 3. Atualiza a agenda no fundo
+      if (typeof carregarAgendamentos === "function") carregarAgendamentos();
+      if (typeof carregarAgenda === "function") carregarAgenda(); // Se for a versão mobile
+
+      // 4. Exibe seu Modal Premium MR SALÃO com leve atraso para não conflitar com o fechamento
+      setTimeout(() => {
+        UI.sucesso(`Timeline atualizada!<br><b>Duração Total: ${duracaoTotal} min.</b>`);
+      }, 400);
+
+      // 5. Restaura o botão (caso ele abra a comanda de novo depois)
+      if (btnSalvar) {
+        btnSalvar.disabled = false;
+        btnSalvar.innerHTML = '<i class="bi bi-save me-2"></i>ATUALIZAR AGENDAMENTO';
+      }
+
+    }).salvarComandaTemporaria({
+      idAgendamento: idAgendamentoAtual, 
+      itens: itensComandaAtual, 
+      duracaoTotal: duracaoTotal
+    });
+  })
+  .withFailureHandler((erro) => {
+    // Caso ocorra erro na comunicação com o servidor
+    if (btnSalvar) {
+      btnSalvar.disabled = false;
+      btnSalvar.innerHTML = '<i class="bi bi-save me-2"></i>ATUALIZAR AGENDAMENTO';
+    }
+    UI.erro("Erro ao atualizar: " + erro);
+  })
+  .atualizarDuracaoAgendamento(idAgendamentoAtual, duracaoTotal, valorTotal);
+}
+
+/* =========================================
+   SISTEMA DE COMANDA - AJUSTADO PARA MOBILE
+========================================= */
+function abrirComanda(id, nomeCliente, servicoOriginal, valorOriginal) {
+  idAgendamentoAtual = id;
+  
+  google.script.run
+    .withSuccessHandler(function(resposta) {
+      const statusPlanilha = (resposta.status || "").toString().trim();
+      const jaConcluido = (statusPlanilha === "Concluído");
+
+      const acoes = document.getElementById('containerAcoesComanda');
+      const selectPagto = document.getElementById('formaPagamento');
+      const selectServicos = document.getElementById('selectServicosComanda');
+      
+      const btnManter = document.getElementById('btnSalvarRascunho');
+      const btnFinalizar = document.getElementById('btnFinalizarComanda');
+
+      // --- AJUSTE: ESCONDER PAGAMENTO E FINALIZAR ---
+      // Esconde o select de pagamento e qualquer label associada a ele (assumindo que estão num container)
+      if (selectPagto) {
+        selectPagto.style.display = 'none';
+        if (selectPagto.parentElement) selectPagto.parentElement.style.display = 'none';
+      }
+      // Esconde o botão de finalizar (Concluído) permanentemente
+      if (btnFinalizar) {
+        btnFinalizar.style.display = 'none';
+      }
+      // ----------------------------------------------
+
+      if (jaConcluido) {
+        if(acoes) acoes.style.display = 'none';
+        
+        if(btnManter) {
+          btnManter.disabled = true;
+          btnManter.style.opacity = "0.5";
+          btnManter.innerText = "AGENDAMENTO CONCLUÍDO";
+        }
+
+        document.getElementById('nomeClienteComanda').innerText = nomeCliente + " (RECEBIDO)";
+        itensComandaAtual = resposta.itens || [];
+        renderizarComanda(true); 
+      } else {
+        if(acoes) acoes.style.display = 'block';
+
+        if(btnManter) {
+          btnManter.disabled = false;
+          btnManter.style.opacity = "1";
+          btnManter.innerText = "ATUALIZAR AGENDAMENTO"; // Texto mais intuitivo
+        }
+
+        document.getElementById('nomeClienteComanda').innerText = nomeCliente;
+        
+        if (resposta.itens && resposta.itens.length > 0) {
+          itensComandaAtual = resposta.itens;
+        } else {
+          let v = valorOriginal.toString().replace("R$", "").trim().replace(/\./g, "").replace(',', '.');
+          itensComandaAtual = [{ 
+            nome: servicoOriginal.toUpperCase(), 
+            preco: parseFloat(v) || 0, 
+            tipo: 'Serviço' 
+          }];
+        }
+        renderizarComanda(false);
+
+        if (selectServicos) {
+          if (typeof listaServicosGlobal !== 'undefined' && listaServicosGlobal.length > 0) {
+            let options = '<option value="" selected disabled>Selecione um serviço...</option>';
+            listaServicosGlobal.forEach(s => {
+              options += `<option value="${s.nome}">${s.nome.toUpperCase()}</option>`;
+            });
+            selectServicos.innerHTML = options;
+          } else {
+            selectServicos.innerHTML = '<option>Carregando serviços do servidor...</option>';
+            google.script.run
+              .withSuccessHandler(function(servicosDoBanco) {
+                listaServicosGlobal = servicosDoBanco || []; 
+
+                let options = '<option value="" selected disabled>Selecione um serviço...</option>';
+                listaServicosGlobal.forEach(s => {
+                  options += `<option value="${s.nome}">${s.nome.toUpperCase()}</option>`;
+                });
+                selectServicos.innerHTML = options;
+                
+                console.log("✅ Lista Global Carregada com sucesso:", listaServicosGlobal.length, "itens.");
+              })
+              .buscarServicos();
+          }
+        }
+      }
+      
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalComanda')).show();
+    })
+    .buscarItensComandaSalva(id);
+}
+
+function renderItensComanda(){
+  const tbody = document.getElementById("listaItens");
+  tbody.innerHTML = "";
+  let total = 0;
+  
+  itensComandaAtual.forEach((it, i) => {
+    const preco = parseFloat(it.preco || 0);
+    total += preco;
+    tbody.innerHTML += `
+      <tr>
+        <td class="small fw-bold">${it.nome}</td>
+        <td class="text-end small">R$ ${preco.toFixed(2)}</td>
+        <td class="text-end" onclick="removerItemComanda(${i})"><i class="bi bi-x-circle btn-delete-item"></i></td>
+      </tr>`;
+  });
+  document.getElementById("totalComanda").innerText = "R$ " + total.toFixed(2);
+}
+
+function addServicoMobile(){
+  const sel = document.getElementById('selectServicos');
+  if(!sel.value) return;
+  const s = JSON.parse(sel.value);
+  itensComandaAtual.push({ tipo: 'Serviço', nome: s.nome, preco: s.preco, id: Date.now() });
+  renderItensComanda();
+  sel.value = "";
+}
+
+function addProdutoMobile(codigo){
+  google.script.run.withSuccessHandler(p => {
+    if(p){
+      itensComandaAtual.push({ tipo: 'Produto', nome: p.nome, preco: p.preco, id: Date.now() });
+      renderItensComanda();
+      document.getElementById('codigoProduto').value = "";
+    } else {
+      alert("Produto não encontrado");
+    }
+  }).buscarProdutoPeloCodigo(codigo);
+}
+
+function removerItemComanda(i){
+  itensComandaAtual.splice(i, 1);
+  renderItensComanda();
+}
+
+function salvarComandaMobile() {
+  const btn = document.querySelector('.btn-atualizar');
+  const textoOriginal = btn.innerText;
+  
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+  google.script.run.withSuccessHandler(function() {
+    btn.disabled = false;
+    btn.innerText = textoOriginal;
+    
+    // Fecha o modal e avisa
+    bootstrap.Modal.getInstance(document.getElementById('modalComanda')).hide();
+    alert("Timeline Atualizada!");
+    
+    carregarAgenda(); // Atualiza a lista de cards
+  })
+  .withFailureHandler(function(err) {
+    btn.disabled = false;
+    btn.innerText = textoOriginal;
+    alert("Erro ao salvar: " + err);
+  })
+  .salvarComandaSemFinalizar(idAgendamentoAtual, itensComandaAtual); 
+  // ^ Esta função no seu .gs salva sem fechar o caixa da recepção
+}
+
+setInterval(() => { if(profissionalLogado) carregarAgenda(); }, 60000);
+</script>
+</body>
+</html>

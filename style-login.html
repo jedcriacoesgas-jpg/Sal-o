@@ -1,0 +1,46 @@
+<style>
+  :root {
+    --header-color: #d63384; /* Rosa Salão - Pode ser alterado pelo usuário */
+    --bg-light: #f8f9fa;
+  }
+
+  #containerLoginInterno {
+    background: linear-gradient(135deg, var(--header-color) 0%, #6610f2 100%);
+    min-height: 100vh;
+  }
+
+  .card {
+    border-radius: 20px !important;
+    overflow: hidden;
+  }
+
+  .input-group-text {
+    border: none;
+    background-color: #f1f3f5;
+  }
+
+  .form-control {
+    border: none;
+    background-color: #f1f3f5;
+    padding: 12px;
+  }
+
+  .form-control:focus {
+    box-shadow: none;
+    background-color: #e9ecef;
+  }
+
+  .btn-primary {
+    transition: all 0.3s ease;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+  }
+
+  /* Efeito para o modo Dark */
+  [data-theme='dark'] #containerLoginInterno {
+    background: #121212;
+  }
+</style>

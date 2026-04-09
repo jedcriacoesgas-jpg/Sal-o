@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+  <base target="_top">
+  
+  <?!= include('style-dashboard'); ?>
+
+<style>
+  /* Quando o desfoque está ativo, borramos apenas os irmãos do modal */
+  .fundo-desfocado #conteudo-principal, 
+  .fundo-desfocado nav,
+  .fundo-desfocado .navbar {
+      filter: blur(8px) !important;
+      -webkit-filter: blur(8px) !important;
+      pointer-events: none !important;
+      user-select: none !important;
+      transition: filter 0.2s ease;
+  }
+
+  /* Imuniza os modais: eles NUNCA devem ter filtro, mesmo herdado */
+  #modalDash, #modalRelatorios, .modal-backdrop {
+      filter: none !important;
+      -webkit-filter: none !important;
+  }
+
+  /* Ajuste de camadas para o modal aparecer sobre o borrão */
+  #modalDash { z-index: 1080 !important; }
+  
+</style>
+</head>
+<body>
+
+<div class="modal fade" id="modalDash" tabindex="-1" data-bs-focus="false" aria-hidden="true">
+  <div class="modal-dialog modal-md modal-dialog-centered">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 20px;">
+      
+      <div class="modal-header bg-dark text-white" style="border-radius: 20px 20px 0 0; border-bottom: none;">
+        <h5 class="modal-title fs-6 fw-bold">
+          <i class="bi bi-receipt-cutoff me-2 text-info"></i>COMANDA: <span id="nomeClienteDash" class="text-info">AGUARDANDO...</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body p-3">
+        
+        <div id="containerAcoesDash">
+          <div class="mb-2 p-2" style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px;">
+            <label class="fw-bold text-secondary mb-1" style="font-size: 0.7rem;">
+              <i class="bi bi-upc-scan me-1"></i> BIPAR PRODUTO (CÓDIGO DE BARRAS)
+            </label>
+            <div class="input-group input-group-sm">
+              <input type="text" id="codigoBarrasDash" class="form-control bg-white border-primary" 
+                     placeholder="Aguardando bipagem..." 
+                     style="font-family: 'Courier New', monospace; font-weight: bold;"
+                     onkeydown="if(event.key === 'Enter') window.dashBuscarProdutoBipado(this.value)">
+              <span class="input-group-text bg-primary text-white border-primary"><i class="bi bi-search"></i></span>
+            </div>
+          </div>
+
+          <div class="mb-2">
+            <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;"><i class="bi bi-scissors me-1"></i> ADICIONAR SERVIÇO CADASTRADO</label>
+            <div class="input-group input-group-sm">
+              <select id="selectServicosDash" class="form-select border-primary fw-bold">
+                <option value="">Carregando serviços...</option>
+              </select>
+              <button class="btn btn-primary" onclick="window.dashAdicionarServicoSelect()">
+                <i class="bi bi-plus-lg"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3 align-items-end">
+            <div class="col-7">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;">Item Manual / Consumo</label>
+              <input type="text" id="itemManualNomeDash" class="form-control form-control-sm" placeholder="Ex: Cerveja, Café...">
+            </div>
+            <div class="col-5">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;">Valor (R$)</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light">R$</span>
+                <input type="number" id="itemManualPrecoDash" class="form-control" placeholder="0,00">
+                <button class="btn btn-dark" onclick="window.dashAdicionarManual()">
+                  <i class="bi bi-plus-lg"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 200px; border: 1px solid #f1f5f9; border-radius: 8px;">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light sticky-top">
+              <tr style="font-size: 0.65rem; text-transform: uppercase;">
+                <th class="ps-3">Item / Produto / Serviço</th>
+                <th width="90" class="text-end pe-3">Preço</th>
+                <th width="40"></th>
+              </tr>
+            </thead>
+            <tbody id="listaItensDash" style="font-size: 0.75rem;"></tbody>
+          </table>
+        </div>
+
+        <div class="row g-2 mt-3 align-items-stretch">
+          <div class="col-7">
+            <button type="button" 
+                    id="btnSalvarRascunhoDash"
+                    class="btn btn-primary fw-bold w-100 shadow-sm d-flex align-items-center justify-content-center" 
+                    style="height: 62px; border-radius: 10px;"
+                    onclick="window.dashSalvarComandaSemFinalizar()">
+              <i class="bi bi-save fs-5 me-2"></i>SALVAR ALTERAÇÕES
+            </button>
+          </div>
+          <div class="col-5">
+            <div class="p-2 rounded-3 text-center" style="background: #1e293b; height: 62px; display: flex; flex-direction: column; justify-content: center; border-radius: 10px !important;">
+              <span class="fw-bold text-light opacity-75" style="font-size: 0.6rem;">VALOR ACUMULADO</span>
+              <span id="totalDash" class="mb-0 fw-bolder text-white" style="font-size: 1.1rem;">R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer border-0 bg-light p-2" style="border-radius: 0 0 20px 20px;">
+        <small class="text-muted w-100 text-center" style="font-size: 0.6rem;">Pressione Salvar para atualizar o agendamento</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <?!= include('dashboard'); ?>
+
+<script>
+/* =============================================================
+   FUNÇÕES EXCLUSIVAS DO DASHBOARD (PREFIXO: dash)
+   ============================================================= */
+
+// Variáveis Globais
+window.dashItensComanda = [];
+window.dashIdAgendamento = "";
+window.dashListaServicos = [];
+
+/**
+ * 1. ABERTURA E INICIALIZAÇÃO (OTIMIZADA)
+ */
+window.dashAbrirComanda = function(id, nomeCliente, servicoOriginal, valorOriginal) {
+  if (window.event) window.event.stopPropagation();
+  window.dashIdAgendamento = id;
+
+  // 1. Aplica desfoque e abre o modal IMEDIATAMENTE
+  if (typeof window.utilAplicarDesfoque === 'function') window.utilAplicarDesfoque(true);
+  const modalEl = document.getElementById('modalDash');
+  const modalInstancia = bootstrap.Modal.getOrCreateInstance(modalEl);
+  modalInstancia.show();
+
+  // 2. Renderização Prioritária (Dados que já temos no card)
+  const elNome = document.getElementById('nomeClienteDash');
+  if (elNome) elNome.textContent = String(nomeCliente).toUpperCase();
+  
+  // Limpa inputs
+  ['codigoBarrasDash', 'itemManualNomeDash', 'itemManualPrecoDash'].forEach(idCampo => {
+    const el = document.getElementById(idCampo);
+    if (el) el.value = "";
+  });
+
+  // Converte valor e monta lista inicial instantânea
+  let v = valorOriginal ? String(valorOriginal).replace(/[^\d,.-]/g, '').replace(',', '.') : "0";
+  window.dashItensComanda = [{ 
+    nome: (servicoOriginal || "SERVIÇO").toUpperCase(), 
+    preco: parseFloat(v) || 0,
+    tipo: 'Serviço',
+    tempo: 30 
+  }];
+  
+  // Renderiza o que já temos (0ms de espera)
+  window.dashRenderizarTabelaDash();
+
+  // 3. Busca rascunho em segundo plano (Não trava a abertura)
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(function(r) {
+        if (r && r.itens && r.itens.length > 0) {
+          window.dashItensComanda = r.itens;
+          const selectPagto = document.getElementById('formaPagamentoDash');
+          if(selectPagto && r.pagamento) selectPagto.value = r.pagamento;
+          // Atualiza a tabela com os novos dados sem que o usuário sinta o "pulo"
+          window.dashRenderizarTabelaDash(r.status === "Concluído" || r.status === "Finalizado");
+        }
+      }).buscarItensComandaDashboard(id);
+  }
+  
+  // Carrega o select de serviços se ainda não foi carregado
+  if (typeof window.dashCarregarServicosSelect === 'function') window.dashCarregarServicosSelect(); 
+};
+
+/**
+ * 2. RENDERIZAÇÃO E INTERFACE (ALTA PERFORMANCE)
+ */
+window.dashRenderizarTabelaDash = function(bloqueado = false) {
+  const lista = document.getElementById('listaItensDash');
+  const totalEl = document.getElementById('totalDash');
+  if (!lista || !totalEl) return;
+
+  // Se estiver vazia, resolve rápido
+  if (window.dashItensComanda.length === 0) {
+    lista.innerHTML = '<tr><td colspan="3" class="text-center py-3 text-muted">Comanda vazia</td></tr>';
+    totalEl.innerText = "R$ 0,00";
+    return;
+  }
+
+  // Criação em memória (DocumentFragment) para evitar lentidão no DOM
+  const fragmento = document.createDocumentFragment();
+  let total = 0;
+
+  window.dashItensComanda.forEach((item, i) => {
+    const preco = parseFloat(item.preco || 0);
+    total += preco;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="ps-3">
+        <small class="badge bg-light text-dark border" style="font-size:0.6rem;">${(item.tipo || 'S').substring(0,1)}</small> 
+        <b class="ms-1">${item.nome}</b>
+      </td>
+      <td class="text-end pe-3">R$ ${preco.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td class="text-center">
+        ${!bloqueado ? `<i class="bi bi-trash text-danger" style="cursor:pointer" onclick="window.dashRemoverItem(${i})"></i>` : ''}
+      </td>
+    `;
+    fragmento.appendChild(tr);
+  });
+
+  // Limpa e injeta tudo de uma vez só
+  lista.textContent = ''; 
+  lista.appendChild(fragmento);
+  
+  totalEl.innerText = "R$ " + total.toLocaleString('pt-BR',{minimumFractionDigits:2});
+  
+  const acoes = document.getElementById('containerAcoesDash');
+  if (acoes) acoes.style.display = bloqueado ? 'none' : 'block';
+};
+
+/**
+ * 3. LOGICA DE ADIÇÃO DE ITENS
+ */
+
+// Adição Manual
+window.dashAdicionarManual = function() {
+  const nomeEl = document.getElementById('itemManualNomeDash');
+  const precoEl = document.getElementById('itemManualPrecoDash');
+  const nome = nomeEl.value.trim();
+  const preco = parseFloat(precoEl.value);
+
+  if(!nome || isNaN(preco)) return alert("Preencha nome e valor corretamente!");
+  
+  window.dashItensComanda.push({ 
+    nome: nome.toUpperCase(), 
+    preco: preco, 
+    tipo: 'Extra',
+    tempo: 0 
+  });
+
+  nomeEl.value = "";
+  precoEl.value = "";
+  window.dashRenderizarTabelaDash();
+};
+
+// Bipagem de Produto
+window.dashBuscarProdutoBipado = function(codigo) {
+  if (!codigo) return;
+  const inputBip = document.getElementById('codigoBarrasDash');
+
+  google.script.run
+    .withSuccessHandler(function(produto) {
+      if (inputBip) inputBip.value = ""; 
+      if (produto) {
+        window.dashItensComanda.push({ 
+          nome: produto.nome.toUpperCase(), 
+          preco: parseFloat(produto.preco),
+          tipo: 'Produto',
+          tempo: 0
+        });
+        window.dashRenderizarTabelaDash();
+      } else {
+        alert("Produto não cadastrado!");
+      }
+    })
+    .buscarProdutoPorCodigo(codigo); 
+};
+
+// Select de Serviços
+window.dashCarregarServicosSelect = function() {
+  const select = document.getElementById('selectServicosDash');
+  if (!select) return;
+
+  if (window.dashListaServicos.length === 0) {
+    select.innerHTML = '<option>Carregando...</option>';
+    google.script.run
+      .withSuccessHandler(function(servicos) {
+        window.dashListaServicos = servicos;
+        window.dashPopularSelect(select);
+      }).buscarServicos();
+  } else {
+    window.dashPopularSelect(select);
+  }
+};
+
+window.dashPopularSelect = function(select) {
+  let options = '<option value="" selected disabled>+ Adicionar Serviço...</option>';
+  window.dashListaServicos.forEach(s => {
+    options += `<option value="${s.nome}">${s.nome.toUpperCase()} - R$ ${parseFloat(s.preco).toFixed(2)}</option>`;
+  });
+  select.innerHTML = options;
+};
+
+window.dashAdicionarServicoSelect = function() {
+  const select = document.getElementById('selectServicosDash');
+  const nome = select.value;
+  if (!nome) return;
+
+  const dados = window.dashListaServicos.find(s => s.nome === nome);
+  window.dashItensComanda.push({ 
+    nome: nome.toUpperCase(), 
+    preco: dados ? parseFloat(dados.preco) : 0, 
+    tipo: 'Serviço',
+    tempo: dados ? (parseInt(dados.duracao) || 30) : 30
+  });
+
+  select.value = "";
+  window.dashRenderizarTabelaDash();
+};
+
+window.dashRemoverItem = function(i) {
+  window.dashItensComanda.splice(i, 1);
+  window.dashRenderizarTabelaDash();
+};
+
+/**
+ * 4. FINALIZAÇÃO E RASCUNHO
+ */
+window.dashFinalizarComanda = function(event) {
+  const btn = document.getElementById('btnFinalizarDash');
+  const pagto = document.getElementById('formaPagamentoDash').value;
+  
+  if(!pagto) return alert("Selecione a forma de pagamento!");
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> AGUARDE...';
+
+  const total = window.dashItensComanda.reduce((acc, cur) => acc + parseFloat(cur.preco), 0);
+  const tempo = window.dashItensComanda.reduce((acc, cur) => acc + (parseInt(cur.tempo) || 0), 0);
+
+  const dados = {
+    idAgendamento: window.dashIdAgendamento,
+    cliente: document.getElementById('nomeClienteDash').innerText,
+    itens: window.dashItensComanda,
+    pagamento: pagto,
+    total: total,
+    duracaoTotal: tempo 
+  };
+
+  google.script.run
+    .withSuccessHandler(function() {
+      bootstrap.Modal.getInstance(document.getElementById('modalDash')).hide();
+      alert("✅ Comanda Finalizada!");
+      if(typeof carregarDadosDashboard === 'function') carregarDadosDashboard(); 
+    })
+    .withFailureHandler(function(err){
+      alert("Erro: " + err);
+      btn.disabled = false;
+      btn.innerText = "FINALIZAR";
+    })
+    .processarFechamentoComanda(dados);
+};
+
+/**
+ * SALVA A COMANDA SEM FINALIZAR (DASHBOARD)
+ * Grava a duração atualizada e mantém os itens como rascunho
+ */
+window.dashSalvarComandaSemFinalizar = function() {
+  // 1. Verificações de segurança usando seu UI.alerta
+  if (!window.dashItensComanda || window.dashItensComanda.length === 0) {
+    window.UI.alerta("Adicione pelo menos um item antes de salvar.");
+    return;
+  }
+
+  const btn = document.getElementById('btnSalvarRascunhoDash'); // ID que ajustamos no footer
+  const originalTexto = btn ? btn.innerHTML : "Manter Aberta";
+  
+  if (btn) {
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Salvando...';
+    btn.disabled = true;
+  }
+
+  let duracaoTotal = 0;
+  let valorTotal = 0;
+
+  // Função interna para limpar acentos e padronizar busca 🧹
+  const padronizar = (t) => t.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+
+  // 2. Processamento dos Itens e Cálculo de Tempo ⏳
+  window.dashItensComanda.forEach(item => {
+    let tempoDoServico = 0;
+
+    if (item.tipo === 'Serviço') {
+      const nomeBusca = padronizar(item.nome);
+      const servicoEncontrado = window.dashListaServicos.find(s => padronizar(s.nome) === nomeBusca);
+
+      if (servicoEncontrado) {
+        tempoDoServico = parseInt(servicoEncontrado.duracao || servicoEncontrado.tempo) || 30;
+      } else {
+        tempoDoServico = parseInt(item.duracao || item.tempo) || 30;
+      }
+    }
+
+    item.duracao = tempoDoServico;
+    item.tempo = tempoDoServico;
+    duracaoTotal += tempoDoServico;
+    valorTotal += (parseFloat(item.preco) || 0);
+  });
+
+  // 3. Comunicação com o Google Apps Script (.gs) ☁️
+  google.script.run
+    .withSuccessHandler(() => {
+      
+      google.script.run
+        .withSuccessHandler(() => {
+          if (btn) {
+            btn.innerHTML = originalTexto;
+            btn.disabled = false;
+          }
+          
+          // Fecha o modal da comanda
+          const modalDashEl = document.getElementById('modalDash');
+          bootstrap.Modal.getInstance(modalDashEl)?.hide();
+          
+          // Atualiza o Dashboard
+          if(typeof carregarDadosDashboard === "function") carregarDadosDashboard();
+          
+          // Feedback de SUCESSO com seu Modal Premium ✨
+          window.UI.sucesso("Rascunho salvo! Duração atualizada para " + duracaoTotal + " min.");
+        })
+        .salvarComandaTemporaria({
+          idAgendamento: window.dashIdAgendamento, 
+          itens: window.dashItensComanda, 
+          duracaoTotal: duracaoTotal
+        });
+
+    })
+    .withFailureHandler((err) => {
+      if (btn) {
+        btn.innerHTML = originalTexto;
+        btn.disabled = false;
+      }
+      // Feedback de ERRO com seu Modal Premium ❌
+      window.UI.erro("Erro ao salvar: " + err);
+    })
+    .atualizarDuracaoAgendamento(window.dashIdAgendamento, duracaoTotal, valorTotal);
+};
+
+// Função Global para aplicar/remover desfoque
+window.utilAplicarDesfoque = function(abrir) {
+    // Selecionamos apenas os "irmãos" do modal que compõem o fundo
+    const nav = document.querySelector('.navbar');
+    const conteudo = document.getElementById('conteudo-principal');
+
+    if (abrir) {
+        if (nav) nav.classList.add('fundo-desfocado');
+        if (conteudo) conteudo.classList.add('fundo-desfocado');
+    } else {
+        if (nav) nav.classList.remove('fundo-desfocado');
+        if (conteudo) conteudo.classList.remove('fundo-desfocado');
+    }
+};
+
+// Monitor de fechamento (para garantir que o desfoque saia ao fechar no 'X' ou fora)
+document.addEventListener('hide.bs.modal', function (event) {
+    if (event.target.id === 'modalDash' || event.target.id === 'modalRelatorios') {
+        window.utilAplicarDesfoque(false);
+    }
+});
+
+</script>
+</body>
+</html>

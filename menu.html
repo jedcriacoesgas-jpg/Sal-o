@@ -1,0 +1,291 @@
+<script>
+/* =========================================
+   CONFIRMAÇÃO PADRÃO (SEM BOOTSTRAP MODAL)
+========================================= */
+window.confirmarAcao = function (mensagem, callbackConfirmar) {
+
+  const overlay = document.createElement("div");
+  overlay.style.position = "fixed";
+  overlay.style.inset = "0";
+  overlay.style.background = "rgba(0,0,0,0.45)";
+  overlay.style.display = "flex";
+  overlay.style.alignItems = "center";
+  overlay.style.justifyContent = "center";
+  overlay.style.zIndex = "9999";
+
+  const box = document.createElement("div");
+  box.style.background = "#fff";
+  box.style.padding = "20px";
+  box.style.borderRadius = "10px";
+  box.style.width = "320px";
+  box.style.boxShadow = "0 10px 30px rgba(0,0,0,0.2)";
+
+  box.innerHTML = `
+    <div style="font-weight:600; margin-bottom:10px;">
+      Confirmação
+    </div>
+    <div style="font-size:0.9rem; margin-bottom:20px;">
+      ${mensagem}
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:10px;">
+      <button id="btnCancelarConfirmacao"
+              style="padding:6px 12px; border:none; border-radius:6px; background:#e5e7eb; cursor:pointer;">
+        Cancelar
+      </button>
+      <button id="btnConfirmarConfirmacao"
+              style="padding:6px 12px; border:none; border-radius:6px; background:#dc2626; color:#fff; cursor:pointer;">
+        Confirmar
+      </button>
+    </div>
+  `;
+
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+
+  document.getElementById("btnCancelarConfirmacao")
+    .addEventListener("click", function () {
+      overlay.remove();
+    });
+
+  document.getElementById("btnConfirmarConfirmacao")
+    .addEventListener("click", function () {
+      overlay.remove();
+      if (typeof callbackConfirmar === "function") {
+        callbackConfirmar();
+      }
+    });
+};
+
+
+/* =========================================
+   INICIALIZAÇÃO DO MENU
+========================================= */
+window.inicializarMenu = function () {
+
+  const sidebar   = document.getElementById('sidebar');
+  const btnToggle = document.getElementById('btn-toggle-sidebar');
+  const btnMobile = document.getElementById('btn-open-sidebar');
+
+  if (!sidebar) return;
+
+  /* =========================
+     RESET INICIAL
+  ========================== */
+  sidebar.classList.remove('active');
+
+  const isMobile = window.innerWidth <= 992;
+
+  if (!isMobile) {
+    const collapsed = localStorage.getItem('sidebarCollapsed') === 'true';
+    sidebar.classList.toggle('collapsed', collapsed);
+  } else {
+    sidebar.classList.remove('collapsed');
+  }
+
+  /* =========================
+     DESKTOP
+  ========================== */
+  if (btnToggle) {
+    btnToggle.onclick = function (e) {
+      e.stopPropagation();
+
+      sidebar.classList.toggle('collapsed');
+
+      const isCollapsed = sidebar.classList.contains('collapsed');
+      localStorage.setItem('sidebarCollapsed', isCollapsed);
+    };
+  }
+
+  /* =========================
+     MOBILE
+  ========================== */
+  if (btnMobile) {
+    btnMobile.onclick = function (e) {
+      e.stopPropagation();
+      sidebar.classList.toggle('active');
+    };
+  }
+
+  /* =========================
+     FECHAR AO CLICAR FORA
+  ========================== */
+  document.onclick = function (e) {
+
+    if (window.innerWidth <= 992) {
+
+      if (!sidebar.contains(e.target) &&
+          btnMobile &&
+          !btnMobile.contains(e.target)) {
+
+        sidebar.classList.remove('active');
+      }
+    }
+  };
+
+  /* =========================
+     OUTRAS FUNÇÕES
+  ========================== */
+  if (typeof carregarUsuarioLogado === "function") {
+    carregarUsuarioLogado();
+  }
+
+  if (typeof aplicarRestricoesMenu === "function") {
+    aplicarRestricoesMenu();
+  }
+
+};
+
+/* =========================================
+   DOM READY
+========================================= */
+document.addEventListener("DOMContentLoaded", function () {
+  inicializarMenu();
+});
+
+/* =========================================
+   UTILIZADOR LOGADO
+========================================= */
+function carregarUsuarioLogado() {
+
+  const userJson = localStorage.getItem('usuarioLogado');
+  if (!userJson) return;
+
+  try {
+    const user = JSON.parse(userJson);
+
+    const displayNome = document.getElementById('user-name-display');
+    const displayIniciais = document.getElementById('user-initials');
+
+    if (!user.nome) return;
+
+    if (displayNome) {
+      displayNome.innerText = user.nome;
+    }
+
+    if (displayIniciais) {
+
+      const partes = user.nome
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+
+      let iniciais = "";
+
+      if (partes.length > 1) {
+        // Primeira letra do primeiro nome + primeira letra do último nome
+        iniciais = partes[0][0] + partes[partes.length - 1][0];
+      } else {
+        // Apenas um nome → pega as duas primeiras letras
+        iniciais = partes[0].substring(0, 2);
+      }
+
+      displayIniciais.innerText = iniciais.toUpperCase();
+    }
+
+  } catch (e) {
+    console.error("Erro ao carregar utilizador:", e);
+  }
+}
+
+/* =========================================
+   SIDEBAR - VERSÃO FLUIDA
+========================================= */
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  if (!sidebar) return;
+
+  // Apenas abre e fecha a sidebar
+  sidebar.classList.toggle('collapsed'); 
+  
+  // Salva o estado
+  const isCollapsed = sidebar.classList.contains('collapsed');
+  localStorage.setItem('sidebarCollapsed', isCollapsed);
+
+  // Essencial para a Timeline recalcular as colunas agora que tem mais espaço visual
+  setTimeout(() => {
+    window.dispatchEvent(new Event('resize'));
+  }, 300);
+}
+
+/* =========================================
+   CONTROLO DE ACESSO POR NÍVEL (AJUSTADO)
+========================================= */
+function aplicarRestricoesMenu() {
+  const userJson = localStorage.getItem('usuarioLogado');
+  if (!userJson) return;
+
+  try {
+    const user = JSON.parse(userJson);
+    const nivelUsuario = (user.nivel || "").toLowerCase().trim();
+
+    // 🔥 AJUSTE: Garante que todos os itens comecem visíveis antes da filtragem
+    document.querySelectorAll('[data-nivel]').forEach(item => {
+      item.style.display = ""; 
+    });
+
+    document.querySelectorAll('[data-nivel]').forEach(item => {
+      const niveisPermitidos = item
+        .getAttribute('data-nivel')
+        .toLowerCase()
+        .split(',')
+        .map(n => n.trim());
+
+      if (!niveisPermitidos.includes(nivelUsuario)) {
+        item.style.display = "none";
+      }
+    });
+
+  } catch (e) {
+    console.error("Erro ao aplicar restrições:", e);
+  }
+}
+
+/* =========================================
+   LOGOUT (AJUSTADO PARA LIMPEZA TOTAL)
+========================================= */
+function logout() {
+  localStorage.removeItem('usuarioLogado');
+  // Força o reload para limpar o DOM e variáveis de script
+  window.top.location.reload(); 
+}
+
+window.irPara = function (tela) {
+  if (typeof trocarTela === "function") {
+    // 1. Troca a visibilidade da tela no index
+    trocarTela(tela);
+    
+    // 2. 🔥 AJUSTE PARA O DASHBOARD (Início)
+    // Verificamos se a tela é 'Dashboard' (conforme o ID no seu Index)
+    if (tela === 'Dashboard' || tela === 'dashboard') {
+      console.log("Sistema: Atualizando Dashboard via irPara...");
+      if (typeof inicializarDashboard === 'function') {
+        inicializarDashboard();
+      } else {
+        console.error("Função inicializarDashboard não encontrada!");
+      }
+    } 
+
+    // 🔥 SE A TELA FOR 'Configuracoes'
+    else if (tela === 'Configuracoes') {
+      console.log("Sistema: Carregando dados da empresa...");
+      if (typeof buscarDadosNoServidor === 'function') {
+        buscarDadosNoServidor(); 
+      } else {
+        console.error("Função buscarDadosNoServidor não encontrada!");
+      }
+    } 
+    
+    // 🔥 REFORÇO PARA O FINANCEIRO
+    else if (tela === 'Financeiro' || tela === 'financeiro') {
+      console.log("Sistema: Atualizando Financeiro via irPara...");
+      if (typeof carregarFinanceiro === 'function') {
+        carregarFinanceiro();
+      }
+    }
+    
+  } else {
+    console.error("Função trocarTela não encontrada no index.html");
+  }
+};
+
+</script>

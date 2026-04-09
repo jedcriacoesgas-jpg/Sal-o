@@ -1,0 +1,383 @@
+<script>
+// Inicialização ao carregar a tela
+function buscarDadosNoServidor() {
+  google.script.run
+    .withSuccessHandler(function(config) {
+      if (config) {
+        // 1. Salva as cores na memória local do navegador para o próximo acesso ser instantâneo
+        if (config.cores) {
+          localStorage.setItem('cores_config_sistema', JSON.stringify(config.cores));
+          // Aplica as cores logo que chegam do servidor
+          aplicarCoresDinamicamente(config.cores);
+        }
+        
+        // 2. Preenche os campos do formulário
+        preencherCamposConfig(config);
+      }
+    })
+    .withFailureHandler(function(err) {
+      console.error("Erro ao buscar dados:", err);
+    })
+    .buscarConfiguracoesServidor();
+}
+
+/**
+ * Máscaras de Entrada (Input)
+ */
+function mascaraCNPJouCPF(i) {
+  if (!i || !i.value) return;
+  let v = i.value.replace(/\D/g, "");
+  if (v.length <= 11) { 
+    v = v.replace(/(\d{3})(\d)/, "$1.$2");
+    v = v.replace(/(\d{3})(\d)/, "$1.$2");
+    v = v.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  } else { 
+    v = v.replace(/^(\d{2})(\d)/, "$1.$2");
+    v = v.replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3");
+    v = v.replace(/\.(\d{3})(\d)/, ".$1/$2");
+    v = v.replace(/(\d{4})(\d)/, "$1-$2");
+  }
+  i.value = v; 
+}
+
+function mascaraTelefone(i) {
+  let v = i.value.replace(/\D/g, "");
+  v = v.replace(/^(\d{2})(\d)/g, "($1) $2");
+  v = v.replace(/(\d)(\d{4})$/, "$1-$2");
+  i.value = v;
+}
+
+/**
+ * Validação visual simples: verifica apenas a quantidade de caracteres do documento.
+ */
+function validarDocumento(input) {
+  const valor = input.value.replace(/\D/g, "");
+  if (valor.length === 11 || valor.length === 14) {
+    input.classList.remove("is-invalid");
+    input.classList.add("is-valid");
+  } else if (valor.length > 0) {
+    input.classList.remove("is-valid");
+    input.classList.add("is-invalid");
+  } else {
+    input.classList.remove("is-valid", "is-invalid");
+  }
+}
+
+/**
+ * Validação visual simples para o telefone (10 ou 11 dígitos).
+ */
+function validarTelefone(input) {
+  const valor = input.value.replace(/\D/g, "");
+  if (valor.length >= 10 && valor.length <= 11) {
+    input.classList.remove("is-invalid");
+    input.classList.add("is-valid");
+  } else if (valor.length > 0) {
+    input.classList.remove("is-valid");
+    input.classList.add("is-invalid");
+  } else {
+    input.classList.remove("is-valid", "is-invalid");
+  }
+}
+
+/**
+ * Validações Matemáticas (CPF/CNPJ)
+ */
+function validarDocumentoReal(doc) {
+  const v = doc.replace(/\D/g, "");
+  if (v.length === 11) return validarCPF(v);
+  if (v.length === 14) return validarCNPJ(v);
+  return false;
+}
+
+function validarCPF(cpf) {
+  if (/^(\d)\1+$/.test(cpf)) return false;
+  let soma = 0, resto;
+  for (let i = 1; i <= 9; i++) soma += parseInt(cpf.substring(i-1, i)) * (11 - i);
+  resto = (soma * 10) % 11;
+  if ((resto == 10) || (resto == 11)) resto = 0;
+  if (resto != parseInt(cpf.substring(9, 10))) return false;
+  soma = 0;
+  for (let i = 1; i <= 10; i++) soma += parseInt(cpf.substring(i-1, i)) * (12 - i);
+  resto = (soma * 10) % 11;
+  if ((resto == 10) || (resto == 11)) resto = 0;
+  return resto == parseInt(cpf.substring(10, 11));
+}
+
+function validarCNPJ(cnpj) {
+  if (/^(\d)\1+$/.test(cnpj)) return false;
+  let tamanho = cnpj.length - 2;
+  let numeros = cnpj.substring(0, tamanho);
+  let digitos = cnpj.substring(tamanho);
+  let soma = 0, pos = tamanho - 7;
+  for (let i = tamanho; i >= 1; i--) {
+    soma += numeros.charAt(tamanho - i) * pos--;
+    if (pos < 2) pos = 9;
+  }
+  let resultado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
+  if (resultado != digitos.charAt(0)) return false;
+  tamanho = tamanho + 1;
+  numeros = cnpj.substring(0, tamanho);
+  soma = 0;
+  pos = tamanho - 7;
+  for (let i = tamanho; i >= 1; i--) {
+    soma += numeros.charAt(tamanho - i) * pos--;
+    if (pos < 2) pos = 9;
+  }
+  resultado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
+  return resultado == digitos.charAt(1);
+}
+
+/* ============================================================
+   CARREGAMENTO DAS CONFIGURAÇÕES (FRONT-END)
+   ============================================================ */
+window.carregarconfiguracoes = window.carregarConfiguracoes = function() {
+  console.log("Sistema: Lendo memória global...");
+
+  const config = window.DADOS_GLOBAIS_CONFIG;
+
+  if (!config) {
+    console.error("Erro: window.DADOS_GLOBAIS_CONFIG não encontrada.");
+    return;
+  }
+
+  // 1. Preenchimento de campos de texto
+  const campos = {
+    'conf_nomeEmpresa': config.nomeEmpresa,
+    'conf_cnpj': config.cnpj,
+    'conf_endereco': config.endereco,
+    'conf_telefone': config.telefone,
+    'msg_lembrete': config.msgLembrete,
+    'msg_boasvindas': config.msgBoasVindas
+  };
+
+  Object.keys(campos).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = campos[id] || "";
+  });
+
+  // 2. Preenchimento das Cores
+  if (config.cores) {
+    Object.keys(config.cores).forEach(key => {
+      const inputCor = document.getElementById(key);
+      const textoCor = document.getElementById('txt_' + key);
+      
+      if (inputCor) {
+        inputCor.value = config.cores[key];
+        if (textoCor) textoCor.innerText = config.cores[key].toUpperCase();
+      }
+    });
+  }
+  console.log("Configurações aplicadas na tela.");
+};
+/**
+ * Salvar Configurações
+ */
+function salvarConfiguracoes(btnElement) {
+  const campoCnpjCpf = document.getElementById('conf_cnpj');
+  const valorDoc = campoCnpjCpf.value.replace(/\D/g, "");
+  const nomeEmpresa = document.getElementById('conf_nomeEmpresa').value.trim();
+  const telefoneBruto = document.getElementById('conf_telefone').value.trim();
+  const telefoneLimpo = telefoneBruto.replace(/\D/g, "");
+
+  // 1. Validações antes de travar o botão
+  const docValido = (valorDoc.length === 11) ? validarCPF(valorDoc) : 
+                    (valorDoc.length === 14) ? validarCNPJ(valorDoc) : false;
+  
+  if (!docValido) {
+    campoCnpjCpf.classList.add('is-invalid');
+    UI.erro("CPF ou CNPJ inválido.");
+    campoCnpjCpf.focus();
+    return; 
+  }
+
+  if (!nomeEmpresa || telefoneLimpo.length < 10) {
+    UI.alerta("Nome da Empresa e um Telefone válido são obrigatórios.");
+    return; 
+  }
+
+  // 2. Feedback visual no botão (Estado Ativo)
+  const btn = btnElement || document.querySelector('button[onclick*="salvarConfiguracoes"]');
+  const originalTexto = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+  btn.disabled = true;
+
+  const config = {
+    nomeEmpresa: nomeEmpresa,
+    cnpj: valorDoc,
+    endereco: document.getElementById('conf_endereco').value,
+    telefone: telefoneLimpo, // Salva limpo para evitar erros no WhatsApp
+    cores: {
+      color_btn: document.getElementById('color_btn').value,
+      color_label: document.getElementById('color_label').value,
+      color_sidebar: document.getElementById('color_sidebar').value,
+      color_side_titulo: document.getElementById('color_side_titulo').value,
+      color_side_item: document.getElementById('color_side_item').value,
+      color_side_active: document.getElementById('color_side_active').value 
+    },
+    msgLembrete: document.getElementById('msg_lembrete').value,
+    msgBoasVindas: document.getElementById('msg_boasvindas').value,
+    agendaInicio: document.getElementById('conf_hora_inicio').value,
+    agendaFim: document.getElementById('conf_hora_fim').value,
+    agendaIntervalo: document.getElementById('conf_intervalo').value || "30"
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      btn.innerHTML = originalTexto;
+      btn.disabled = false;
+      if (res.sucesso) {
+        window.DADOS_GLOBAIS_CONFIG = config;
+        UI.sucesso("Configurações salvas!");
+        aplicarCoresDinamicamente(config.cores);
+      } else {
+        UI.erro("Erro: " + res.erro);
+      }
+    })
+    .withFailureHandler(function(err) {
+      btn.innerHTML = originalTexto;
+      btn.disabled = false;
+      UI.erro("Erro de conexão.");
+    })
+    .salvarConfiguracoesServidor(config);
+}
+
+/**
+ * Preenchimento e Inicialização
+ */
+function preencherCamposConfig(config) {
+  if (!config) return;
+  window.DADOS_GLOBAIS_CONFIG = config;
+
+  const mapeamento = {
+    'conf_nomeEmpresa': config.nomeEmpresa,
+    'conf_cnpj': config.cnpj,
+    'conf_endereco': config.endereco,
+    'conf_telefone': config.telefone,
+    'msg_lembrete': config.msgLembrete,
+    'msg_boasvindas': config.msgBoasVindas,
+    'conf_hora_inicio': config.agendaInicio,
+    'conf_hora_fim': config.agendaFim,
+    'conf_intervalo': config.agendaIntervalo
+  };
+
+  Object.keys(mapeamento).forEach(id => {
+    const campo = document.getElementById(id);
+    if (campo) {
+      campo.value = (id === 'conf_intervalo' && !mapeamento[id]) ? "30" : (mapeamento[id] || "");
+      if (id === 'conf_cnpj') mascaraCNPJouCPF(campo);
+      if (id === 'conf_telefone') mascaraTelefone(campo);
+    }
+  });
+
+  if (config.cores) {
+    Object.keys(config.cores).forEach(key => {
+      const input = document.getElementById(key);
+      const span = document.getElementById('txt_' + key);
+      if (input) {
+        input.value = config.cores[key];
+        if (span) span.innerText = config.cores[key].toUpperCase();
+      }
+    });
+    aplicarCoresDinamicamente(config.cores);
+  }
+}
+
+/**
+ * Atualiza o CSS do sistema instantaneamente com as cores escolhidas.
+ * Esta versão gerencia variáveis CSS e força a aplicação em elementos teimosos.
+ */
+function aplicarCoresDinamicamente(cores) {
+  if (!cores) return;
+  const root = document.documentElement;
+  
+  // 1. Atualiza as variáveis globais no :root
+  const dePara = {
+    '--accent-color': cores.color_btn,
+    '--sidebar-bg': cores.color_sidebar,
+    '--sidebar-title-color': cores.color_side_titulo,
+    '--sidebar-text-color': cores.color_side_item,
+    '--sidebar-active': cores.color_side_active,
+    '--label-color': cores.color_label
+  };
+
+  Object.keys(dePara).forEach(prop => {
+    if (dePara[prop]) root.style.setProperty(prop, dePara[prop]);
+  });
+
+  // 2. FORÇADOR PARA O BOTÃO PRINCIPAL
+  if (cores.color_btn) {
+    const botoes = document.querySelectorAll('.btn-primary, .btn-save-custom, button[onclick*="salvarConfiguracoes"]');
+    botoes.forEach(btn => {
+      btn.style.setProperty('background-color', cores.color_btn, 'important');
+      btn.style.setProperty('border-color', cores.color_btn, 'important');
+      btn.style.setProperty('color', '#ffffff', 'important'); // Garante texto branco no botão
+    });
+  }
+
+  // 3. COR DO TÍTULO DA SIDEBAR (Exclusivo)
+  if (cores.color_side_titulo) {
+    const titulos = document.querySelectorAll('.brand-logo, .brand-text, .sidebar-title, .sidebar-header');
+    titulos.forEach(el => {
+      el.style.setProperty('color', cores.color_side_titulo, 'important');
+    });
+  }
+
+  // 4. COR DOS ITENS DO MENU (Apenas na Sidebar)
+  if (cores.color_side_item) {
+    // Adicionamos ".sidebar" antes de cada seletor para proteger as abas (tabs)
+    const itensMenu = document.querySelectorAll('.sidebar .nav-link, .sidebar .nav-link i, .sidebar .nav-link span, .sidebar i');
+    
+    itensMenu.forEach(el => {
+      el.style.setProperty('color', cores.color_side_item, 'important');
+    });
+  }
+
+  // 5. COR DAS LABELS (Textos dos formulários)
+  if (cores.color_label) {
+    document.querySelectorAll('label').forEach(l => {
+      l.style.setProperty('color', cores.color_label, 'important');
+    });
+  }
+}
+
+/**
+ * Tenta carregar as cores do LocalStorage IMEDIATAMENTE.
+ * Coloque este bloco logo abaixo da função acima.
+ */
+(function() {
+  const coresSalvas = localStorage.getItem('cores_config_sistema');
+  if (coresSalvas) {
+    try {
+      const cores = JSON.parse(coresSalvas);
+      // Aplica assim que o documento começar a carregar
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => aplicarCoresDinamicamente(cores));
+      } else {
+        aplicarCoresDinamicamente(cores);
+      }
+    } catch (e) {
+      console.error("Erro ao carregar cache de cores:", e);
+    }
+  }
+})();
+
+/**
+ * Event Listeners e Atalhos
+ */
+document.addEventListener('input', function(e) {
+  if (e.target.type === 'color') {
+    const span = document.getElementById('txt_' + e.target.id);
+    if (span) span.innerText = e.target.value.toUpperCase();
+  }
+});
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'TEXTAREA') return;
+    e.preventDefault();
+    const focusable = Array.from(document.querySelectorAll('input:not([disabled]):not([type="hidden"]), select:not([disabled])'));
+    const index = focusable.indexOf(e.target);
+    if (index > -1 && index + 1 < focusable.length) focusable[index + 1].focus();
+  }
+});
+</script>

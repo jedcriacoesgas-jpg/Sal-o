@@ -1,0 +1,278 @@
+<script>
+/**
+ * MÓDULO DE SERVIÇOS - SCRIPTS
+ */
+
+document.addEventListener('DOMContentLoaded', function() {
+  console.log("Sistema de Serviços carregado.");
+  setTimeout(function(){
+    carregarServicos();
+    atualizarSelectCategoriasServ();
+  }, 500);
+});
+
+/* =========================================
+   1. FUNÇÃO: CARREGAR LISTA DE SERVIÇOS
+========================================= */
+function carregarServicos() {
+  const corpo = document.getElementById('corpoTabelaServicos');
+  if (!corpo) return;
+
+  corpo.innerHTML = '<tr><td colspan="5" class="text-center p-4"><div class="spinner-border spinner-border-sm text-primary"></div> Carregando catálogo...</td></tr>';
+
+  google.script.run
+    .withSuccessHandler(function(lista) {
+      let html = "";
+      if (!lista || lista.length === 0) {
+        html = '<tr><td colspan="5" class="text-center p-4 text-muted">Nenhum serviço encontrado no catálogo.</td></tr>';
+      } else {
+        lista.forEach(function(s) {
+          
+          // --- AJUSTE DE FORMATAÇÃO DE PREÇO ---
+          let precoFormatado = "0,00";
+          if (s.preco) {
+            // Limpa possíveis resíduos de texto e garante que seja um número
+            let valorNumerico = parseFloat(String(s.preco).replace("R$", "").replace(/\s/g, "").replace(',', '.'));
+            
+            if (!isNaN(valorNumerico)) {
+              precoFormatado = valorNumerico.toLocaleString('pt-BR', { 
+                minimumFractionDigits: 2, 
+                maximumFractionDigits: 2 
+              });
+            }
+          }
+          // -------------------------------------
+
+          html += `
+            <tr>
+              <td class="ps-4 align-middle">
+                <span class="fw-bold text-dark">${s.nome || 'Sem Nome'}</span>
+              </td>
+              <td class="align-middle">
+                <span class="badge bg-light text-primary border" style="font-size: 0.75rem; text-transform: uppercase; padding: 5px 10px;">
+                   ${s.categoria || 'Geral'}
+                </span>
+              </td>
+              <td class="align-middle text-muted">
+                <i class="bi bi-clock me-1"></i> ${s.duracao || '0'} min
+              </td>
+              <td class="align-middle fw-bold text-success">
+                R$ ${precoFormatado}
+              </td>
+              <td class="text-center align-middle pe-4">
+                <div class="d-flex justify-content-center gap-2">
+                  <button class="btn btn-sm btn-light border shadow-sm" onclick="editarServico('${s.id}')" title="Editar">
+                    <i class="bi bi-pencil text-primary"></i>
+                  </button>
+                  <button class="btn btn-sm btn-light border shadow-sm" onclick="excluirServBtn('${s.id}')" title="Excluir">
+                    <i class="bi bi-trash text-danger"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+        });
+      }
+      corpo.innerHTML = html;
+    })
+    .withFailureHandler(function(err) {
+        if(typeof UI !== 'undefined') UI.erro("Erro ao carregar serviços: " + err);
+        else console.error(err);
+    })
+    .buscarServicos();
+}
+
+/* =========================================
+   2. FUNÇÃO: ATUALIZAR SELECT DE CATEGORIAS
+========================================= */
+function atualizarSelectCategoriasServ() {
+  google.script.run
+    .withSuccessHandler(function(lista) {
+      const select = document.getElementById('serv_categoria');
+      if(!select) return;
+      
+      let html = '<option value="" disabled selected>Selecione uma categoria...</option>';
+      if(lista && lista.length > 0) {
+        lista.forEach(cat => {
+          html += `<option value="${cat}">${cat}</option>`;
+        });
+      }
+      select.innerHTML = html;
+    })
+    .buscarCategoriasProf(); // Reutiliza a função do .gs de categorias/profissionais
+}
+
+/* =========================================
+   3. MODAL: PREPARAR NOVO E EDITAR (AJUSTADO)
+========================================= */
+function prepararNovoServico() {
+  const form = document.getElementById('formServico');
+  if(form) form.reset();
+  
+  document.getElementById('idServ').value = "";
+  document.getElementById('tituloModalServ').innerText = "Novo Serviço";
+  
+  const modalEl = document.getElementById('modalServico');
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+function editarServico(id) {
+  if(!id) return;
+  document.body.style.cursor = 'wait';
+
+  google.script.run
+    .withSuccessHandler(function(s) {
+      document.body.style.cursor = 'default';
+      if (!s) {
+        UI.erro("Serviço não encontrado.");
+        return;
+      }
+      
+      document.getElementById('idServ').value = s.id || "";
+      document.getElementById('serv_nome').value = s.nome || "";
+      document.getElementById('serv_categoria').value = s.categoria || "";
+      document.getElementById('serv_duracao').value = s.duracao || "";
+
+      // --- AJUSTE ROBUSTO PARA O PREÇO ---
+      if (s.preco) {
+        // 1. Converte para String e remove R$ e espaços
+        let str = String(s.preco).replace("R$", "").replace(/\s/g, "");
+        
+        // 2. Identifica se o formato é brasileiro (1.200,50) ou americano (1,200.50)
+        // Se houver vírgula e ponto, e a vírgula vier antes do ponto, é americano.
+        // Se houver ponto e vírgula, e o ponto vier antes da vírgula, é brasileiro.
+        
+        let valorNumerico;
+        
+        if (str.includes(',') && str.includes('.')) {
+          // Possui milhar e decimal. Se a vírgula for decimal (BR):
+          if (str.indexOf('.') < str.indexOf(',')) {
+            valorNumerico = parseFloat(str.replace(/\./g, '').replace(',', '.'));
+          } else {
+            // Se o ponto for decimal (US):
+            valorNumerico = parseFloat(str.replace(/,/g, ''));
+          }
+        } else if (str.includes(',')) {
+          // Só tem vírgula: assumimos que é decimal (BR) -> 25,50
+          valorNumerico = parseFloat(str.replace(',', '.'));
+        } else {
+          // Só tem ponto ou nada: assumimos decimal (US) -> 25.50
+          valorNumerico = parseFloat(str);
+        }
+
+        // 3. Formata para exibir como 25,50
+        let precoFormatado = !isNaN(valorNumerico) 
+          ? valorNumerico.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) 
+          : "0,00";
+          
+        document.getElementById('serv_preco').value = precoFormatado;
+      } else {
+        document.getElementById('serv_preco').value = "0,00";
+      }
+      // ------------------------------------------
+
+      document.getElementById('tituloModalServ').innerText = "Editar Serviço";
+      const modalEl = document.getElementById('modalServico');
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    })
+    .withFailureHandler(function(err) {
+      document.body.style.cursor = 'default';
+      UI.erro("Erro ao buscar serviço: " + err);
+    })
+    .buscarServicoPorId(id);
+}
+
+/* =========================================
+   4. FUNÇÃO: SALVAR SERVIÇO (SUBMIT) AJUSTADA
+========================================= */
+document.getElementById('formServico').addEventListener('submit', function(e) {
+  e.preventDefault();
+  
+  const btn = document.getElementById('btnSalvarServ');
+  const originalHtml = btn.innerHTML;
+  
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+  // CAPTURA E TRATAMENTO DOS DADOS
+  const precoRaw = document.getElementById('serv_preco').value; // Ex: "1.200,50"
+  
+  // Limpeza: Remove pontos de milhar e troca a vírgula decimal por ponto para o Banco
+  const precoLimpo = precoRaw.replace(/\./g, '').replace(',', '.');
+
+  const dados = {
+    id:        document.getElementById('idServ').value || "",
+    nome:      document.getElementById('serv_nome').value || "",
+    categoria: document.getElementById('serv_categoria').value || "",
+    duracao:   document.getElementById('serv_duracao').value || "",
+    preco:     precoLimpo // Envia "1200.50"
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+      
+      if (res.sucesso) {
+        const modalEl = document.getElementById('modalServico');
+        const inst = bootstrap.Modal.getInstance(modalEl);
+        if(inst) inst.hide();
+        
+        carregarServicos();
+        UI.sucesso(res.msg);
+      } else {
+        UI.erro(res.msg);
+      }
+    })
+    .withFailureHandler(function(err) {
+       btn.disabled = false;
+       btn.innerHTML = originalHtml;
+       UI.erro("Erro técnico: " + err);
+    })
+    .salvarServico(dados);
+});
+/* =========================================
+   5. FUNÇÃO: EXCLUIR SERVIÇO
+========================================= */
+function excluirServBtn(id) {
+  UI.confirmar(
+    "Deseja remover este serviço do catálogo definitivamente?",
+    function () {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res.sucesso) {
+            carregarServicos();
+            UI.delete(res.msg);
+          } else {
+            UI.erro(res.msg);
+          }
+        })
+        .excluirServico(id);
+    }
+  );
+}
+
+/* =========================================
+   6. UTILITÁRIOS: FILTRO E MÁSCARA
+========================================= */
+function filtrarServicos() {
+  const busca = document.getElementById("buscaServ").value.toLowerCase().trim();
+  const tabela = document.getElementById("corpoTabelaServicos");
+  const linhas = tabela.getElementsByTagName("tr");
+
+  for (let i = 0; i < linhas.length; i++) {
+    const textoLinha = linhas[i].textContent.toLowerCase();
+    linhas[i].style.display = textoLinha.indexOf(busca) > -1 ? "" : "none";
+  }
+}
+
+function mascaraMoeda(i) {
+  let v = i.value.replace(/\D/g,''); // Remove tudo que não é número
+  if (v === "") return;
+  
+  v = (v/100).toFixed(2) + '';
+  v = v.replace(".", ",");
+  v = v.replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,");
+  v = v.replace(/(\d)(\d{3}),/g, "$1.$2,");
+  i.value = v;
+}
+</script>

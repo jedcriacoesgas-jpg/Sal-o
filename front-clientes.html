@@ -1,0 +1,151 @@
+<div class="container-clientes">
+  
+  <div class="header-secao d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h5 class="fw-bold mb-0 text-dark">Gestão de Clientes</h5>
+      <p class="text-muted small mb-0">Cadastro e histórico de clientes do salão</p>
+    </div>
+    
+    <div class="d-flex gap-2 align-items-center">
+      <div class="d-flex align-items-center gap-2" style="width: 300px;">
+        <i class="bi bi-search text-muted" style="font-size: 0.9rem;"></i>
+        <input type="text"
+               id="buscaCliente"
+               class="form-control form-control-sm"
+               placeholder="Pesquisar cliente..."
+               onkeyup="filtrarTabelaClientes()"
+               style="height:42px;">
+      </div>
+
+      <button class="btn btn-sm d-flex align-items-center gap-1 text-white shadow-sm"
+              style="background-color: var(--accent-color); border:none; height:42px; padding: 0 20px; font-weight: 600; border-radius: 10px;"
+              onclick="prepararNovoCliente()">
+        <i class="bi bi-person-plus-fill"></i>
+        <span>Novo cliente</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card card-clientes border-0 shadow-sm" style="border-radius: 12px; overflow: hidden;">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="bg-light">
+          <tr>
+            <th class="ps-3 border-0 py-3 text-muted small fw-bold">FOTO / NOME</th>
+            <th class="border-0 py-3 text-muted small fw-bold">TELEFONE</th>
+            <th class="border-0 py-3 text-muted small fw-bold">DATA/NASC</th>
+            <th class="text-center border-0 py-3 text-muted small fw-bold">AÇÕES</th>
+          </tr>
+        </thead>
+        <tbody id="corpoTabelaClientes" class="border-top-0">
+          </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalCliente" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow" style="border-radius: 15px;">
+      <form id="formCliente">
+        <div class="modal-header py-3 border-bottom-0">
+          <h6 class="modal-title fw-bold" id="tituloModalCliente">Novo cliente</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+<div class="modal-body p-4 pt-0">
+  <input type="hidden" id="idCliente">
+  <input type="hidden" id="cliente_foto_url" name="cliente_foto_url">
+
+  <div class="row align-items-start mb-3">
+    
+    <div class="col-auto">
+      <label class="form-label small fw-bold text-muted d-block text-center">Foto do Cliente</label>
+      <div id="preview_foto_cliente" 
+           class="d-flex align-items-center justify-content-center border shadow-sm mb-2" 
+           style="width: 120px; height: 120px; border-radius: 15px; overflow: hidden; background-color: #f8f9fa; cursor: pointer; border: 2px dashed #dee2e6 !important;"
+           onclick="document.getElementById('cliente_foto_file').click()"
+           title="Clique para selecionar uma foto">
+        <i class="bi bi-person-bounding-box text-muted" style="font-size: 3rem;"></i>
+      </div>
+      <input type="file" id="cliente_foto_file" class="d-none" accept="image/*" onchange="visualizarImagemSelecionada(this)">
+      <button type="button" class="btn btn-sm btn-outline-secondary w-100" style="font-size: 0.7rem; font-weight: 600;" onclick="document.getElementById('cliente_foto_file').click()">
+        <i class="bi bi-camera-fill me-1"></i> ALTERAR
+      </button>
+    </div>
+
+<div class="col">
+  <div class="row">
+    <div class="col-12 mb-3">
+      <label class="form-label small fw-bold text-muted">Nome completo</label>
+      <input type="text" id="cliente_nome" class="form-control form-control-lg shadow-sm" placeholder="Nome do cliente" required>
+    </div>
+    
+    <div class="col-md-4 mb-2">
+      <label class="form-label small fw-bold text-muted">Data Nasc.</label>
+      <input type="text" id="cliente_datanasc" class="form-control shadow-sm" placeholder="00/00/0000" oninput="mascaradatanasc(this)" maxlength="10">
+    </div>
+
+    <div class="col-md-4 mb-2">
+      <label class="form-label small fw-bold text-muted">CPF/CNPJ</label>
+      <input type="text" id="cliente_documento" class="form-control shadow-sm" placeholder="000.000.000-00" oninput="mascaraDocumento(this)">
+    </div>
+
+    <div class="col-md-4 mb-2">
+      <label class="form-label small fw-bold text-muted">Telefone / WhatsApp</label>
+      <input type="text" id="cliente_telef" class="form-control shadow-sm" placeholder="(00) 00000-0000" onkeyup="mascaraTelefoneCliente(this)">
+    </div>
+  </div>
+</div>
+
+  <div class="py-1"><hr class="text-muted opacity-25"></div>
+
+  <div class="row">
+    <div class="col-md-3 mb-3">
+      <label class="form-label small fw-bold text-muted">CEP</label>
+      <input type="text" 
+            id="cliente_cep" 
+            class="form-control shadow-sm" 
+            placeholder="00000-000" 
+            oninput="mascaraCEP(this)" 
+            onblur="buscarCEP(this.value)" 
+            maxlength="9">
+    </div>
+    <div class="col-md-6 mb-3">
+      <label class="form-label small fw-bold text-muted">Logradouro</label>
+      <input type="text" id="cliente_endereco" class="form-control shadow-sm" placeholder="Rua, Avenida...">
+    </div>
+    <div class="col-md-3 mb-3">
+      <label class="form-label small fw-bold text-muted">Número</label>
+      <input type="text" id="cliente_numero" class="form-control shadow-sm" placeholder="Nº">
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-5 mb-3">
+      <label class="form-label small fw-bold text-muted">Bairro</label>
+      <input type="text" id="cliente_bairro" class="form-control shadow-sm" placeholder="Bairro">
+    </div>
+    <div class="col-md-7 mb-3">
+      <label class="form-label small fw-bold text-muted">Cidade/UF</label>
+      <input type="text" id="cliente_cidade" class="form-control shadow-sm" placeholder="Cidade - UF">
+    </div>
+  </div>
+
+  <div class="mb-0">
+    <label class="form-label small fw-bold text-muted">Observações do Cliente</label>
+    <textarea id="cliente_obs" class="form-control shadow-sm" rows="2" placeholder="Notas importantes..."></textarea>
+  </div>
+</div>
+        
+        <div class="modal-footer border-top-0 bg-light p-3" style="border-radius: 0 0 15px 15px;">
+          <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none fw-bold" data-bs-dismiss="modal">CANCELAR</button>
+          <button type="submit" id="btnSalvarCliente" class="btn btn-primary px-4 shadow-sm" 
+                  style="background-color: var(--accent-color); border:none; font-weight: 600; font-size: 0.85rem;">
+            SALVAR CLIENTE
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

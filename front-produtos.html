@@ -1,0 +1,128 @@
+<div class="container-produtos">
+  
+  <div class="header-secao-prod">
+    <div>
+      <h5 class="fw-bold mb-0 text-dark">Gestão de Produtos</h5>
+      <p class="text-muted small mb-0">Controle de estoque, preços e códigos de barras</p>
+    </div>
+    
+    <div class="d-flex gap-2 align-items-center">
+      <div class="input-busca-prof-wrapper">
+        <i class="bi bi-search"></i>
+        <input type="text"
+               id="buscaProd"
+               class="input-busca-prof"
+               placeholder="Pesquisar produto..."
+               onkeyup="filtrarProdutos()">
+      </div>
+
+      <button class="btn btn-sm d-flex align-items-center gap-1 text-white shadow-sm"
+              style="background-color: var(--accent-color); border:none; height:42px; padding: 0 20px; font-weight: 600; border-radius: 10px;"
+              onclick="prepararNovoProduto()">
+        <i class="bi bi-box-seam-fill"></i>
+        <span>Novo produto</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card card-profissionais">
+    <div class="table-responsive">
+      <table class="table table-profissionais">
+        <thead>
+          <tr>
+            <th class="ps-4">FOTO / PRODUTO</th>
+            <th>CÓD. BARRAS</th>
+            <th>PREÇO</th>
+            <th class="text-center">ESTADO</th>
+            <th class="text-center pe-4">AÇÕES</th>
+          </tr>
+        </thead>
+        <tbody id="corpoTabelaProdutos">
+          </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalProduto" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 16px; border: none;">
+      <form id="formProduto">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold" id="tituloModalProd">Novo produto</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body p-4">
+          <input type="hidden" id="idProd">
+          <input type="hidden" id="prod_foto_url">
+
+          <div class="row align-items-start">
+            
+            <div class="col-auto">
+              <label class="form-label small fw-bold text-muted d-block text-center">Imagem do Produto</label>
+              <div id="preview_prod_foto" 
+                   class="d-flex align-items-center justify-content-center border shadow-sm mb-2" 
+                   style="width: 140px; height: 140px; border-radius: 15px; overflow: hidden; background-color: #f8fafc; cursor: pointer; border: 2px dashed #e2e8f0 !important;"
+                   onclick="document.getElementById('prod_foto_file').click()"
+                   title="Clique para selecionar uma imagem">
+                <i class="bi bi-camera text-muted" style="font-size: 3.5rem;"></i>
+              </div>
+              <input type="file" id="prod_foto_file" class="d-none" accept="image/*" onchange="visualizarFotoProdJS(this)">
+              
+              <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 fw-bold" style="font-size: 0.7rem;" onclick="document.getElementById('prod_foto_file').click()">
+                  <i class="bi bi-upload me-1"></i> SUBIR
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removerFotoProdJS()">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="col">
+              <div class="row">
+                <div class="col-12 mb-3">
+                  <label class="form-label small fw-bold text-muted">Nome do produto</label>
+                  <input type="text" id="prod_nome" class="form-control form-control-lg shadow-sm" placeholder="Ex: Pomada Modeladora" required style="border-radius: 10px;">
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                  <label class="form-label small fw-bold text-muted">Código de Barras (EAN)</label>
+                  <div class="input-group shadow-sm" style="border-radius: 10px; overflow: hidden;">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-upc-scan text-muted"></i></span>
+                    <input type="text" id="prod_barcode" class="form-control border-start-0" placeholder="Bipar código" style="height: 48px;">
+                  </div>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                  <label class="form-label small fw-bold text-muted">Preço de Venda (R$)</label>
+                  <div class="input-group shadow-sm" style="border-radius: 10px; overflow: hidden;">
+                    <span class="input-group-text bg-white border-end-0 text-muted fw-bold">R$</span>
+                    <input type="text" id="prod_preco" class="form-control border-start-0" placeholder="0,00" onkeyup="mascaraMoeda(this)" required style="height: 48px;">
+                  </div>
+                </div>
+
+                <div class="col-md-12 mb-3">
+                  <label class="form-label small fw-bold text-muted">Status do Produto</label>
+                  <select id="prod_status" class="form-select shadow-sm" style="height: 48px; border-radius: 10px;">
+                    <option value="Ativo">Disponível para venda</option>
+                    <option value="Inativo">Indisponível / Fora de linha</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none fw-bold" data-bs-dismiss="modal">CANCELAR</button>
+          <button type="submit" id="btnSalvarProd" class="btn btn-primary px-4 shadow-sm" 
+                  style="background-color: var(--accent-color); border:none; font-weight: 600; font-size: 0.85rem; height: 42px; border-radius: 10px;">
+            SALVAR PRODUTO
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,374 @@
+<div class="container-agendamentos">
+  
+  <div class="header-secao-age">
+    <div>
+      <h5 class="fw-bold mb-0 text-dark">Agenda de Atendimentos</h5>
+      <p class="text-muted small mb-0">Gerencie os horários e profissionais do salão</p>
+    </div>
+    
+    <div class="d-flex gap-2 align-items-center">
+      <div class="filtro-data-wrapper">
+        <input type="hidden" id="filtroData" onchange="carregarAgendamentos()">
+      </div>
+
+      <button class="btn btn-sm d-flex align-items-center gap-2 text-white shadow-sm btn-novo-agenda"
+              style="background-color: var(--accent-color); border:none; height:42px; padding: 0 20px; font-weight: 600; border-radius: 10px;"
+              onclick="prepararNovoAgendamento()">
+        <i class="bi bi-calendar-plus-fill"></i>
+        <span class="d-none d-md-inline">Novo Agendamento</span>
+      </button>
+    </div>
+  </div>
+
+        <div class="row g-3">
+          
+          <div class="col-md-2" style="max-width: 210px !important;">
+            <div class="card border-0 shadow-sm p-2" style="border-radius: 15px; background: #f8fafc;">
+              
+              <h6 class="fw-bold text-muted mb-3 small ps-2" style="letter-spacing: 1px; font-size: 0.7rem;">
+                <i class="bi bi-calendar3 me-2"></i>DATA
+              </h6>
+              <div id="calendarioInline" class="mb-4"></div>
+              
+              <hr class="text-muted opacity-25">
+
+              <h6 class="fw-bold text-muted mb-3 small ps-2" style="letter-spacing: 1px; font-size: 0.7rem;">
+                <i class="bi bi-people-fill me-2"></i>Profissionais
+              </h6>
+              <div id="listaFiltroProfissionais" class="d-grid gap-2">
+              </div>
+            </div>
+          </div>
+
+          <div class="col flex-grow-1">
+            <div class="gendo-grid-wrapper shadow-sm" id="timelinePrincipal" style="border-radius: 15px; overflow: hidden;">
+              <div id="corpoTabelaAgendamentos" class="d-flex w-100 position-relative" style="min-height: 600px; background: white;">
+                  <div class="text-center p-5 w-100">
+                    <div class="spinner-border text-primary spinner-border-sm"></div>
+                    <span class="ms-2 text-muted">Sincronizando agenda...</span>
+                  </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="modal fade" id="modalComanda" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-md">
+          <div class="modal-content shadow-lg border-0" style="border-radius: 20px;">
+            
+            <div class="modal-header bg-dark text-white" style="border-radius: 20px 20px 0 0; border-bottom: none;">
+              <h5 class="modal-title fs-6 fw-bold">
+                <i class="bi bi-receipt-cutoff me-2"></i>COMANDA: <span id="nomeClienteComanda" class="text-info"></span>
+              </h5>
+              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body p-3">
+        
+        <div id="containerAcoesComanda">
+          <div class="mb-2 p-2" style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px;">
+            <label class="fw-bold text-secondary mb-1" style="font-size: 0.7rem;">
+              <i class="bi bi-upc-scan me-1"></i> BIPAR PRODUTO (CÓDIGO DE BARRAS)
+            </label>
+            <div class="input-group input-group-sm">
+              <input type="text" id="codigoBarrasInput" class="form-control bg-white border-primary" 
+                    placeholder="Aguardando bipagem..." 
+                    style="font-family: 'Courier New', Courier, monospace; font-weight: bold; font-size: 0.85rem;"
+                    onkeydown="if(event.key === 'Enter') buscarProdutoPeloLeitor(this.value)">
+              <span class="input-group-text bg-primary text-white border-primary">
+                <i class="bi bi-search" style="font-size: 0.8rem;"></i>
+              </span>
+            </div>
+            <div id="msgFeedbackLeitor" class="mt-1 text-primary fw-bold" style="display:none; font-size: 0.65rem;">Procurando produto...</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;"><i class="bi bi-scissors me-1"></i> ADICIONAR SERVIÇO CADASTRADO</label>
+            <div class="input-group input-group-sm">
+              <select id="selectServicosComanda" class="form-select border-primary fw-bold" style="font-size: 0.8rem;">
+                <option value="">Carregando serviços...</option>
+              </select>
+              <button class="btn btn-primary" onclick="adicionarServicoPeloSelect()">
+                <i class="bi bi-plus-lg"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3 align-items-end"> <div class="col-7">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;">Item Manual / Consumo</label>
+              <input type="text" id="itemComandaNome" class="form-control form-control-sm border-secondary-subtle" 
+                    placeholder="Ex: Cerveja, Café..." 
+                    style="font-size: 0.8rem; padding-top: 5px; padding-bottom: 5px;">
+            </div>
+            
+            <div class="col-5">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;">Valor (R$)</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light" style="font-size: 0.7rem;">R$</span>
+                <input type="number" id="itemComandaPreco" class="form-control border-secondary-subtle" 
+                      placeholder="0,00" style="font-size: 0.8rem;">
+                <button class="btn btn-dark" type="button" onclick="adicionarItemComandaManual()">
+                  <i class="bi bi-plus-lg"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 160px; border: 1px solid #f1f5f9; border-radius: 8px;">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr style="font-size: 0.65rem; text-transform: uppercase;">
+                <th class="ps-3">Item / Produto / Serviço</th>
+                <th width="90" class="text-end pe-3">Preço</th>
+                <th width="40" id="colunaAcaoRemover"></th>
+              </tr>
+            </thead>
+            <tbody id="listaItensComanda" style="font-size: 0.75rem;"></tbody>
+          </table>
+        </div>
+
+        <div class="row g-2 mt-3 align-items-end">
+          <div class="col-7">
+            <div id="containerPagamento" class="p-2 rounded-3 border" style="background: #ffffff; height: 62px;">
+              <label class="fw-bold text-muted d-block mb-1" style="font-size: 0.6rem;">
+                <i class="bi bi-wallet2 me-1"></i> FORMA DE PAGAMENTO
+              </label>
+              <select id="formaPagamento" 
+                      class="form-select form-select-sm border-primary fw-bold text-primary" 
+                      style="font-size: 0.8rem; border-width: 1px;"
+                      onchange="if(typeof validarFormaPagamento === 'function') validarFormaPagamento()">
+                <option value="" selected disabled>Selecione...</option>
+                <option value="Dinheiro">💵 Dinheiro</option>
+                <option value="Pix">📱 Pix</option>
+                <option value="Cartão de Débito">💳 Cartão de Débito</option>
+                <option value="Cartão de Crédito">💳 Cartão de Crédito</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="col-5">
+            <div class="p-2 rounded-3 text-center" style="background: #1e293b; height: 62px; display: flex; flex-direction: column; justify-content: center;">
+              <span class="fw-bold text-light opacity-75" style="font-size: 0.6rem;">TOTAL A PAGAR</span>
+              <span class="mb-0 fw-bolder text-white" id="totalComanda" style="font-size: 1.1rem;">R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="footerComanda" class="modal-footer border-0 bg-light p-2 justify-content-between" style="border-radius: 0 0 20px 20px;">
+          <button type="button" 
+                  id="btnSalvarRascunho"
+                  class="btn btn-link text-muted btn-sm text-decoration-none" 
+                  style="font-size: 0.7rem;" 
+                  onclick="salvarComandaSemFinalizar()">
+            Manter Aberta
+          </button>
+          
+          <button type="button" 
+                  id="btnFinalizarComanda" 
+                  class="btn btn-success fw-bold btn-sm px-4 shadow-sm" 
+                  style="font-size: 0.85rem; height: 38px; border-radius: 8px; opacity: 0.7;" 
+                  disabled 
+                  onclick="finalizarComanda(event)">
+              <i class="bi bi-check2-circle me-1"></i> FINALIZAR E RECEBER
+          </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalStatusRapido" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content" style="border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="fw-bold mb-0">Status do Profissional</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center p-4">
+        <div id="status_preview_foto" class="mb-3 mx-auto" 
+             style="width: 80px; height: 80px; border-radius: 50%; overflow: hidden; border: 3px solid #f1f5f9; background-color: #f8fafc; display: flex; align-items: center; justify-content: center;">
+        </div>
+        <h5 id="status_nome_prof" class="fw-bold mb-1 text-dark">---</h5>
+        <p id="status_categoria_prof" class="text-muted small mb-3">---</p>
+        
+        <input type="hidden" id="status_id_prof">
+        
+        <div class="text-start">
+          <label class="form-label small fw-bold text-muted">Alterar Status:</label>
+          <select id="status_select_input" class="form-select shadow-sm" style="border-radius: 10px; height: 45px; font-weight: 600;">
+            <option value="Agenda aberto">🟢 Agenda aberta</option>
+            <option value="Pausa Almoço">🟡 Pausa Almoço</option>
+            <option value="Folga">🔵 Folga</option>
+            <option value="Agenda Fechada">🔴 Agenda Fechada</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 flex-column gap-2">
+  
+        <button type="button" onclick="abrirEscalaDireto()" class="btn btn-outline-secondary w-100 fw-bold" 
+          style="border-radius: 10px; height: 45px; border: 2px solid #e2e8f0; color: #475569;">
+          <i class="bi bi-calendar-range me-2"></i>VER ESCALA
+        </button>
+
+        <button type="button" onclick="salvarStatusRapido()" class="btn btn-primary w-100 fw-bold" 
+                style="background-color: var(--accent-color); border:none; border-radius: 10px; height: 45px;">
+          ATUALIZAR AGORA
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalEscalaRapida" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 450px;">
+    <div class="modal-content" style="border-radius: 24px; border: none; box-shadow: 0 15px 50px rgba(0,0,0,0.3);">
+      
+      <div class="modal-header border-0 pb-0">
+        <div>
+          <h6 class="fw-bold mb-0" style="font-size: 1.1rem;">Definir Escala de Trabalho</h6>
+          <small class="text-muted" id="escala_nome_prof" style="font-size: 0.85rem;">---</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-4">
+        <input type="hidden" id="escala_id_prof">
+        
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h6 class="fw-bold text-dark mb-0">
+            <i class="bi bi-calendar-check me-2" style="color: #22c55e;"></i>Disponibilidade
+          </h6>
+          <select id="escala_mes_seletor" class="form-select shadow-none" 
+                  style="width: auto; border-radius: 10px; border: 2px solid #f1f5f9; background-color: #f8fafc; font-weight: 700; color: #334155; padding: 5px 30px 5px 12px; font-size: 0.9rem; cursor: pointer;" 
+                  onchange="atualizarGradeMes()">
+          </select>
+        </div>
+
+        <p class="text-muted small mb-3">Selecione os dias de atendimento:</p>
+
+        <div class="d-grid mb-2" style="grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 0.75rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">
+          <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+        </div>
+
+        <div id="grid_escala_rapida" class="d-grid gap-2 mb-2" style="grid-template-columns: repeat(7, 1fr); min-height: 250px;"></div>
+      </div>
+
+      <div class="modal-footer border-0 p-4 pt-0">
+        <button type="button" onclick="salvarEscalaRapida()" id="btnSalvarEscala" class="btn btn-primary w-100 fw-bold" 
+                style="background-color: #22c55e; border:none; border-radius: 16px; height: 55px; font-size: 1rem; box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);">
+          SALVAR DISPONIBILIDADE
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal fade" id="modalAgendamento" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-md modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+      <form id="formAgendamento">
+        
+        <div class="modal-header border-bottom-0 pt-3 px-3 pb-0">
+          <h6 class="modal-title fw-bold text-dark" id="tituloModalAge" style="font-size: 0.9rem;">
+            <i class="bi bi-calendar2-check me-2 text-primary"></i>Reservar Horário
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+        </div>
+        
+        <div class="modal-body p-3 pt-2">
+          <input type="hidden" id="idAge">
+          
+          <div class="row g-2"> 
+            <div class="col-md-12">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.65rem;">CLIENTE</label>
+              <div class="d-flex gap-2">
+                <select id="age_cliente" class="form-select form-select-sm border-light-subtle" 
+                        style="border-radius: 6px; font-size: 0.8rem; height: 38px;" required></select>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.65rem;">PROFISSIONAL</label>
+              <select id="age_profissional" class="form-select form-select-sm border-light-subtle" 
+                      style="border-radius: 6px; font-size: 0.8rem; height: 38px;" 
+                      required onchange="filtrarServicosPorProfissional()"></select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.65rem;">STATUS</label>
+              <select id="age_status" class="form-select form-select-sm border-light-subtle" 
+                      style="border-radius: 6px; font-size: 0.8rem; height: 38px;">
+                <option value="Agendado">Agendado</option>
+                <option value="Em Atendimento">Em Atendimento</option>
+                <option value="Concluído">Concluído</option>
+                <option value="Cancelado">Cancelado</option>
+                <option value="Faltou">Faltou</option>
+              </select>
+            </div>
+
+            <div class="col-md-12">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.65rem;">SERVIÇO</label>
+              <select id="age_servico" class="form-select form-select-sm border-light-subtle" 
+                      style="border-radius: 6px; font-size: 0.8rem; height: 38px;" required onchange="aoSelecionarServico()"></select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.65rem;">DATA</label>
+              <input type="date" id="age_data" class="form-control form-control-sm border-light-subtle" 
+                     style="border-radius: 6px; font-size: 0.8rem; height: 38px;" required>
+            </div>
+            <div class="col-md-6">
+              <label class="fw-bold text-muted mb-1" style="font-size: 0.65rem;">HORÁRIO</label>
+              <input type="time" id="age_hora" class="form-control form-control-sm border-light-subtle" 
+                     style="border-radius: 6px; font-size: 0.8rem; height: 38px;" required>
+            </div>
+
+            <div class="col-12 mt-2">
+              <div class="border-0" style="border-left: 3px solid var(--accent-color) !important; background: #f8fafc; border-radius: 8px;">
+                <div class="d-flex justify-content-between align-items-center px-3 py-2">
+                   <div class="d-flex align-items-center">
+                     <small class="text-muted fw-bold me-2" style="font-size: 0.6rem;">DURAÇÃO:</small>
+                     <span id="resumoTempo" class="fw-bold text-dark" style="font-size: 0.8rem;">-- min</span>
+                   </div>
+                   <div class="text-end d-flex align-items-center">
+                     <small class="text-muted fw-bold me-2" style="font-size: 0.6rem;">TOTAL:</small>
+                     <span id="resumoPreco" class="text-success fw-bolder" style="font-size: 0.95rem;">R$ 0,00</span>
+                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 mt-1">
+              <textarea id="age_obs" class="form-control border-light-subtle" rows="1" 
+                        placeholder="Observações..." 
+                        style="border-radius:8px; font-size: 0.8rem; padding: 5px 10px; min-height: 40px;"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer border-top-0 pb-3 px-3 pt-0 d-flex justify-content-between">
+          <button type="button" id="btnExcluirAge" class="btn btn-link text-danger fw-bold text-decoration-none p-0" 
+                  style="font-size: 0.7rem;" onclick="confirmarExclusao()">
+            <i class="bi bi-trash3"></i> EXCLUIR
+          </button>
+
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-light text-muted px-3" 
+                    style="font-size: 0.75rem; border-radius: 10px; height: 42px; font-weight: 600;" data-bs-dismiss="modal">Sair</button>
+          
+            <button type="submit" id="btnSalvarAge" 
+                    class="btn d-flex align-items-center gap-2 text-white shadow-sm" 
+                    style="background-color: var(--accent-color) !important; border:none; height:42px; padding: 0 25px; font-weight: 600; border-radius: 10px; color: white !important; font-size: 0.8rem;">
+              <i class="bi bi-check-lg"></i>
+              <span>SALVAR</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

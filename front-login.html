@@ -1,0 +1,64 @@
+<div id="containerLoginInterno" class="d-flex align-items-center justify-content-center vh-100">
+  <div class="card shadow-lg border-0" style="max-width: 420px; width: 92%;">
+    <div class="card-body p-5 text-center">
+      
+      <div class="mb-4">
+        <div class="d-inline-block p-3 rounded-circle mb-3" style="background: rgba(214, 51, 132, 0.1);">
+          <i id="iconeLogin" class="bi bi-scissors" style="font-size: 3rem; color: var(--header-color);"></i>
+        </div>
+        <h3 id="tituloLogin" class="fw-bold mt-2">Salão de Beleza</h3>
+        <p id="subtituloLogin" class="text-muted small">Gestão de Beleza & Estética</p>
+      </div>
+      
+      <form id="formLogin" autocomplete="off">
+        <!-- Campo de Email -->
+        <div class="mb-3 text-start">
+          <label class="form-label small fw-bold text-muted text-uppercase">E-mail de Acesso</label>
+          <div class="input-group shadow-sm rounded">
+            <span class="input-group-text"><i class="bi bi-envelope text-muted"></i></span>
+            <input type="email" id="login_email" class="form-control ps-0" required placeholder="seu@email.com">
+          </div>
+        </div>
+
+        <!-- Bloco Recuperação (Escondido) -->
+        <div id="blocoMetodoRecuperacao" class="mb-3 text-start d-none">
+          <label class="form-label small fw-bold text-muted">RECEBER NOVA SENHA POR:</label>
+          <div class="d-flex gap-2">
+            <input type="radio" class="btn-check" name="metodoRecuperar" id="metodoEmail" value="email" checked>
+            <label class="btn btn-outline-secondary btn-sm w-50 fw-bold" for="metodoEmail"><i class="bi bi-envelope-at me-1"></i> E-MAIL</label>
+
+            <input type="radio" class="btn-check" name="metodoRecuperar" id="metodoWhats" value="whatsapp">
+            <label class="btn btn-outline-success btn-sm w-50 fw-bold" for="metodoWhats"><i class="bi bi-whatsapp me-1"></i> WHATSAPP</label>
+          </div>
+        </div>
+        
+        <!-- Campo de Senha -->
+        <div id="blocoSenha" class="mb-3 text-start">
+          <label class="form-label small fw-bold text-muted text-uppercase">Senha</label>
+          <div class="input-group shadow-sm rounded">
+            <span class="input-group-text"><i class="bi bi-key text-muted"></i></span>
+            <input type="password" id="login_senha" class="form-control ps-0" required placeholder="••••••••">
+          </div>
+          <div class="text-end mt-2">
+            <a href="javascript:void(0)" onclick="alternarRecuperacao(true)" class="text-decoration-none small fw-bold" style="color: var(--header-color);">Esqueceu a senha?</a>
+          </div>
+        </div>
+
+        <!-- Alerta de Erro -->
+        <div id="loginErro" class="alert alert-danger d-none small fw-bold py-2 mb-3"></div>
+
+        <button type="submit" id="btnEntrar" class="btn btn-primary w-100 fw-bold py-3 shadow-sm mt-2" style="background-color: var(--header-color); border:none;">
+          <i class="bi bi-box-arrow-in-right me-2"></i>ACESSAR SISTEMA
+        </button>
+
+        <button type="button" id="btnVoltar" onclick="alternarRecuperacao(false)" class="btn btn-link w-100 btn-sm mt-3 text-muted d-none text-decoration-none fw-bold">
+          <i class="bi bi-arrow-left me-1"></i> VOLTAR PARA O LOGIN
+        </button>
+      </form>
+      
+      <div class="mt-5 border-top pt-3">
+        <p class="text-muted mb-0" style="font-size: 0.7rem;">© 2026 Sistema Salão de Beleza - Pro</p>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,398 @@
+<style>
+
+/* =========================================
+   MÓDULO USUÁRIOS — DESIGN PREMIUM
+========================================= */
+
+.container-usuarios {
+  padding: 2rem;
+  animation: fadeIn 0.35s ease-in-out;
+}
+
+/* Animação suave */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================================
+   HEADER DA SEÇÃO
+========================================= */
+
+.header-secao {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.8rem;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+/* =========================================
+   CARD
+========================================= */
+
+.card-usuarios {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 6px 28px rgba(0,0,0,0.06);
+  border: 1px solid #f1f5f9;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.card-usuarios:hover {
+  box-shadow: 0 8px 34px rgba(0,0,0,0.08);
+}
+
+/* =========================================
+   CAMPO DE BUSCA PREMIUM
+========================================= */
+
+.input-busca-wrapper {
+  position: relative;
+  width: 320px;
+  max-width: 100%;
+}
+
+.input-busca-wrapper i {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.input-busca {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px 0 40px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.input-busca:focus {
+  background-color: #ffffff;
+  border-color: var(--header-color);
+  box-shadow: 0 0 0 3px rgba(0,0,0,0.05);
+  outline: none;
+}
+
+/* =========================================
+   TABELA
+========================================= */
+
+.table-usuarios {
+  margin-bottom: 0;
+}
+
+.table-usuarios thead {
+  background-color: #f8fafc;
+  color: #64748b;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.table-usuarios th {
+  padding: 1rem 1.2rem;
+  border: none;
+  font-weight: 600;
+}
+
+.table-usuarios td {
+  padding: 1rem 1.2rem;
+  vertical-align: middle;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 0.9rem;
+  color: #334155;
+}
+
+.table-usuarios tbody tr {
+  transition: background 0.15s ease;
+}
+
+.table-usuarios tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+/* =========================================
+   BOTÕES DE AÇÃO
+========================================= */
+
+.btn-acao-mem {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: none;
+  background: #f1f5f9;
+  color: #475569;
+  transition: all 0.2s ease;
+}
+
+.btn-acao-mem:hover {
+  background: #e2e8f0;
+  transform: translateY(-1px);
+}
+
+.btn-delete-mem:hover {
+  background: #fee2e2;
+  color: #ef4444;
+}
+
+/* =========================================
+   MODAL PREMIUM
+========================================= */
+
+.modal-content {
+  border-radius: 16px;
+  border: none;
+  box-shadow: 0 12px 45px rgba(0,0,0,0.12);
+  overflow: hidden;
+}
+
+.modal-header {
+  background-color: #f8fafc;
+  border-bottom: 1px solid #f1f5f9;
+  padding: 1.2rem 1.5rem;
+}
+
+.modal-title {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.modal-body {
+  padding: 1.5rem;
+}
+
+.modal-footer {
+  border-top: 1px solid #f1f5f9;
+  padding: 1rem 1.5rem;
+}
+
+/* =========================================
+   LABEL OBRIGATÓRIO
+========================================= */
+
+.label-obrigatorio::after {
+  content: " *";
+  color: #ef4444;
+  font-weight: 600;
+}
+
+/* =========================================
+   REGRAS DE SENHA
+========================================= */
+
+.regra-senha {
+  font-size: 0.75rem;
+  margin-bottom: 4px;
+  color: #64748b;
+}
+
+/* =========================================
+   RESPONSIVO MELHORADO
+========================================= */
+
+/* TABLET */
+@media (max-width: 992px) {
+
+  .container-usuarios {
+    padding: 1.5rem;
+  }
+
+  .table-usuarios th,
+  .table-usuarios td {
+    padding: 0.8rem;
+  }
+
+}
+
+
+/* MOBILE */
+@media (max-width: 768px) {
+
+  .container-usuarios {
+    padding: 1rem;
+  }
+
+  .header-secao {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .input-busca-wrapper {
+    width: 100%;
+  }
+
+  /* Tabela vira scroll horizontal suave */
+  .card-usuarios {
+    overflow-x: auto;
+  }
+
+  .table-usuarios {
+    min-width: 600px;
+  }
+
+  .table-usuarios th,
+  .table-usuarios td {
+    padding: 0.75rem;
+    font-size: 0.85rem;
+  }
+
+  /* Botões maiores para dedo */
+  .btn-acao-mem {
+    width: 38px;
+    height: 38px;
+  }
+
+}
+
+
+/* CELULARES MUITO PEQUENOS */
+@media (max-width: 480px) {
+
+  .table-usuarios th,
+  .table-usuarios td {
+    font-size: 0.8rem;
+  }
+
+}
+
+/* =========================================
+   HEADER RESPONSIVO
+========================================= */
+
+@media (max-width: 992px) {
+
+  .header-secao {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+  }
+
+  .header-secao > div:last-child {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px !important;
+  }
+
+  .header-secao input {
+    width: 100%;
+  }
+
+  .header-secao button {
+    width: 100%;
+    justify-content: center;
+  }
+
+}
+
+
+/* =========================================
+   TABELA RESPONSIVA PREMIUM
+========================================= */
+
+@media (max-width: 768px) {
+
+  .container-usuarios {
+    padding: 1rem;
+  }
+
+  .card-usuarios {
+    border-radius: 12px;
+  }
+
+  .table-responsive {
+    border-radius: 12px;
+  }
+
+  .table-usuarios th,
+  .table-usuarios td {
+    white-space: nowrap;
+    font-size: 0.85rem;
+  }
+
+  .table-usuarios td:last-child {
+    min-width: 110px;
+  }
+
+}
+
+
+/* =========================================
+   MODAL USUÁRIO RESPONSIVO
+========================================= */
+
+@media (max-width: 768px) {
+
+  #modalUsuario .modal-dialog {
+    margin: 0.5rem;
+  }
+
+  #modalUsuario .modal-content {
+    border-radius: 14px;
+  }
+
+  #modalUsuario .modal-body {
+    padding: 1.2rem;
+  }
+
+  #modalUsuario .modal-footer {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #modalUsuario .modal-footer .btn {
+    width: 100%;
+  }
+
+}
+
+
+/* =========================================
+   MELHORIA EXTRA - CAMPOS EMPILHADOS
+========================================= */
+
+@media (max-width: 576px) {
+
+  #modalUsuario .row {
+    flex-direction: column;
+  }
+
+  #modalUsuario .col-md-7,
+  #modalUsuario .col-md-5,
+  #modalUsuario .col-md-6 {
+    width: 100%;
+  }
+
+}
+/* Botão Padrão Arredondado do Sistema */
+.btn-principal-sistema {
+  background-color: var(--accent-color) !important;
+  border: none !important;
+  height: 38px;
+  padding: 0 15px;
+  font-weight: 600;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: white;
+  transition: all 0.2s ease;
+}
+
+.btn-principal-sistema:hover {
+  filter: brightness(0.9);
+  transform: translateY(-1px);
+}
+</style>

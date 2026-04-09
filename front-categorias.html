@@ -1,0 +1,84 @@
+<div class="container-categorias">
+  
+  <div class="header-secao-cat">
+    <div>
+      <h5 class="fw-bold mb-0 text-dark">Categorias</h5>
+      <p class="text-muted small mb-0">Organize os serviços e profissionais do salão</p>
+    </div>
+    
+    <div class="d-flex gap-2 align-items-center">
+      <div class="input-busca-cat-wrapper">
+        <i class="bi bi-search"></i>
+        <input type="text" id="buscaCat" class="input-busca-cat" placeholder="Procurar categoria..." onkeyup="filtrarCategorias()">
+      </div>
+
+      <button class="btn btn-sm d-flex align-items-center gap-1 text-white shadow-sm"
+              style="background-color: var(--accent-color); border:none; height:42px; padding: 0 20px; font-weight: 600; border-radius: 10px;"
+              onclick="prepararNovaCategoria()">
+        <i class="bi bi-tag-fill"></i>
+        <span>Nova categoria</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card card-categorias">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 table-categorias">
+      <thead>
+        <tr>
+          <th class="ps-4" style="width: 100px;">ID</th>
+          <th style="width: 60px;" class="text-center">ÍCONE</th> <th>NOME DA CATEGORIA</th>
+          <th class="text-center pe-4">AÇÕES</th>
+        </tr>
+      </thead>
+      <tbody id="corpoTabelaCategorias">
+        </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="modalCategoria" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 16px; border: none;">
+      <form id="formCategoria">
+        <div class="modal-header border-bottom-0 p-4">
+          <h6 class="modal-title fw-bold" id="tituloModalCat">Cadastrar Categoria</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4 pt-0">
+          <input type="hidden" id="idCat">
+          
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted">NOME DA CATEGORIA</label>
+            <input type="text" id="cat_nome" class="form-control form-control-lg shadow-sm" 
+                   placeholder="Ex: Barbearia, Manicure..." required style="border-radius: 10px;">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small fw-bold text-muted d-flex justify-content-between">
+              ÍCONE (BOOTSTRAP ICON)
+              <a href="https://icons.getbootstrap.com/" target="_blank" class="text-decoration-none small" style="color: var(--accent-color);">Ver lista <i class="bi bi-box-arrow-up-right"></i></a>
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-white border-end-0 shadow-sm" style="border-radius: 10px 0 0 10px;">
+                <i id="previewIcone" class="bi bi-tag"></i>
+              </span>
+              <input type="text" id="cat_icone" class="form-control form-control-lg shadow-sm border-start-0" 
+                     placeholder="Ex: bi-scissors" required style="border-radius: 0 10px 10px 0;"
+                     onkeyup="document.getElementById('previewIcone').className = 'bi ' + this.value">
+            </div>
+            <p class="text-muted mt-2" style="font-size: 0.7rem;">Digite o código do ícone (ex: bi-scissors, bi-brush, bi-heart).</p>
+          </div>
+        </div>
+
+        <div class="modal-footer border-top-0 p-3 bg-light" style="border-radius: 0 0 16px 16px;">
+          <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none fw-bold" data-bs-dismiss="modal">CANCELAR</button>
+          <button type="submit" id="btnSalvarCat" class="btn btn-primary px-4 shadow-sm" 
+                  style="background-color: var(--accent-color); border:none; font-weight: 600; height: 42px; border-radius: 10px;">
+            SALVAR CATEGORIA
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,153 @@
+<div class="config-container">
+  <h3 class="config-title"><i class="bi bi-gear-fill me-2"></i>Configurações do Sistema</h3>
+
+  <div class="card-config">
+    <div class="card-config-header">
+      <i class="bi bi-building"></i> Dados da Empresa
+    </div>
+    <div class="card-config-body">
+      <form id="formConfigEmpresa">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Nome do Salão</label>
+            <input type="text" class="form-control" id="conf_nomeEmpresa" placeholder="Ex: MR Salão de Beleza">
+          </div>
+          
+          <div class="col-md-6">
+            <label class="form-label">CNPJ / CPF</label>
+            <input type="text" class="form-control" id="conf_cnpj" 
+                  oninput="mascaraCNPJouCPF(this)" 
+                  onblur="validarDocumento(this)"
+                  placeholder="000.000.000-00">
+          </div>
+
+          <div class="col-md-8">
+            <label class="form-label">Endereço Completo</label>
+            <input type="text" class="form-control" id="conf_endereco">
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label">Telefone Contato</label>
+            <input type="text" class="form-control" id="conf_telefone" 
+                  oninput="mascaraTelefone(this)" 
+                  onblur="validarTelefone(this)"
+                  placeholder="(00) 00000-0000">
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card-config">
+    <div class="card-config-header">
+      <i class="bi bi-calendar3"></i> Configurações da Agenda (Timeline)
+    </div>
+    <div class="card-config-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label">Início do Expediente</label>
+          <input type="time" class="form-control" id="conf_hora_inicio" value="08:00">
+        </div>
+        
+        <div class="col-md-4">
+          <label class="form-label">Fim do Expediente</label>
+          <input type="time" class="form-control" id="conf_hora_fim" value="20:00">
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Intervalo da Grade (Minutos)</label>
+          <select id="conf_intervalo" class="form-select">
+            <option value="15">15 minutos</option>
+            <option value="30" selected>30 minutos</option>
+            <option value="45">45 minutos</option>
+            <option value="60">60 minutos</option>
+          </select>
+        </div>
+        <div class="col-12">
+           <div class="alert alert-info-soft mb-0">
+             <i class="bi bi-info-circle me-2"></i> Isso definirá como a timeline será montada visualmente.
+           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-config">
+    <div class="card-config-header">
+      <i class="bi bi-palette"></i> Personalização de Cores
+    </div>
+    <div class="card-config-body">
+      <div class="color-grid">
+        <div class="color-item">
+          <label>Botões Principais</label>
+          <div class="color-input-wrapper">
+            <input type="color" id="color_btn" value="#0d6efd">
+            <span id="txt_color_btn">#0D6EFD</span>
+          </div>
+        </div>
+        <div class="color-item">
+          <label>Labels e Textos</label>
+          <div class="color-input-wrapper">
+            <input type="color" id="color_label" value="#212529">
+            <span id="txt_color_label">#212529</span>
+          </div>
+        </div>
+        <div class="color-item">
+          <label>Fundo Sidebar</label>
+          <div class="color-input-wrapper">
+            <input type="color" id="color_sidebar" value="#2c3e50">
+            <span id="txt_color_sidebar">#2C3E50</span>
+          </div>
+        </div>
+        <div class="color-item">
+          <label>Título Sidebar</label>
+          <div class="color-input-wrapper">
+            <input type="color" id="color_side_titulo" value="#ffffff">
+            <span id="txt_color_side_titulo">#FFFFFF</span>
+          </div>
+        </div>
+        <div class="color-item">
+          <label>Itens do Menu</label>
+          <div class="color-input-wrapper">
+            <input type="color" id="color_side_item" value="#94a3b8">
+            <span id="txt_color_side_item">#94A3B8</span>
+          </div>
+        </div>
+        <div class="color-item">
+          <label>Destaque Seleção</label>
+          <div class="color-input-wrapper">
+            <input type="color" id="color_side_active" value="#34495e">
+            <span id="txt_color_side_active">#34495E</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-config">
+    <div class="card-config-header">
+      <i class="bi bi-whatsapp"></i> Automação de Mensagens
+    </div>
+    <div class="card-config-body">
+      <div class="row g-3">
+        <div class="col-md-12">
+          <label class="form-label">Mensagem de Lembrete</label>
+          <textarea class="form-control" id="msg_lembrete" rows="3"></textarea>
+          <div class="tag-helper">
+            Tags: <span class="badge bg-light text-dark">{cliente}</span> <span class="badge bg-light text-dark">{servico}</span> <span class="badge bg-light text-dark">{data}</span> <span class="badge bg-light text-dark">{hora}</span>
+          </div>
+        </div>
+        <div class="col-md-12">
+          <label class="form-label">Mensagem de Boas-vindas</label>
+          <textarea class="form-control" id="msg_boasvindas" rows="3"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end mb-5">
+    <button type="button" onclick="salvarConfiguracoes(this)" class="btn btn-primary">
+      <i class="bi bi-save me-2"></i> Salvar configurações
+    </button>
+  </div>
+</div>

@@ -1,0 +1,188 @@
+<style>
+:root {
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 70px;
+  --sidebar-bg: #1e293b; 
+  --sidebar-hover: #334155;
+  --sidebar-title-color: #ffffff;
+  --sidebar-text-color: #cbd5e1;
+  --accent-color: var(--header-color, #d63384); 
+  --text-light: #f8fafc;
+  --transition-speed: 0.3s;
+}
+
+body { margin: 0; }
+
+/* =========================
+   SIDEBAR
+========================= */
+#sidebar {
+  width: var(--sidebar-width);
+  height: 100vh;
+  background-color: var(--sidebar-bg);
+  color: var(--text-light);
+  position: fixed;
+  left: 0; top: 0;
+  display: flex;
+  flex-direction: column;
+  transition: width var(--transition-speed), left var(--transition-speed);
+  z-index: 1030;
+  overflow-x: hidden;
+  box-shadow: 4px 0 10px rgba(0,0,0,0.1);
+}
+
+#sidebar.collapsed { width: var(--sidebar-collapsed-width); }
+
+/* =========================
+   HEADER
+========================= */
+.sidebar-header {
+  padding: 1.5rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  min-height: 60px;
+}
+
+.brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.95rem;
+  text-transform: none;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--sidebar-title-color, #ffffff);
+}
+
+/* AJUSTE: Cor fixa para o ícone da logo não misturar com botões */
+.brand-logo i {
+  font-size: 1.1rem;
+  color: #ffffff !important; 
+}
+
+#sidebar.collapsed .brand-logo span { display: none; }
+
+#btn-toggle-sidebar {
+  background: none; border: none;
+  color: var(--text-light);
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: transform var(--transition-speed);
+}
+
+#sidebar.collapsed #btn-toggle-sidebar { transform: rotate(180deg); }
+
+/* =========================
+   MENU
+========================= */
+.sidebar-nav { flex: 1; padding: 1rem 0; list-style: none; margin: 0; }
+.nav-item { margin: 4px 10px; }
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  padding: 12px 15px;
+  color: var(--sidebar-text-color);
+  text-decoration: none !important;
+  border-radius: 8px;
+  transition: all 0.2s;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nav-link:hover { background-color: var(--sidebar-hover); color: white; }
+.nav-link.active { background-color: var(--accent-color); color: white; }
+
+.nav-link i { font-size: 1.25rem; min-width: 30px; }
+#sidebar.collapsed .nav-link span { display: none; }
+
+/* =========================
+   FOOTER / USUÁRIO
+========================= */
+.sidebar-footer {
+  padding: 15px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  background: rgba(0,0,0,0.1);
+}
+
+/* AJUSTE: Cor fixa para o avatar não mudar com a cor do sistema */
+.user-avatar {
+  width: 35px;
+  height: 35px;
+  background-color: #475569; 
+  color: #ffffff !important;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.user-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ffffff !important;
+  line-height: 1.2;
+}
+
+.btn-logout {
+  font-size: 0.75rem;
+  color: rgba(255,255,255,0.6) !important;
+  cursor: pointer;
+  text-decoration: underline;
+  transition: color 0.2s;
+}
+
+.btn-logout:hover {
+  color: var(--accent-color) !important;
+}
+
+#sidebar.collapsed .user-info { display: none; }
+
+/* ================================
+   MODAL / MOBILE / CONTEÚDO (AJUSTE DE EXPANSÃO TOTAL)
+================================ */
+/* ============================================================
+   AJUSTE PARA TELA TOTAL (SIDEBAR POR CIMA OU FLUTUANTE)
+============================================================ */
+#conteudo-dinamico {
+  box-sizing: border-box;
+  width: 100% !important; /* Força a ocupar a largura total da tela */
+  min-height: 100vh;
+  margin-left: 0 !important; /* Remove qualquer margem que empurre a tela */
+  padding: 25px;
+  
+  /* Se você quer que o conteúdo fique "atrás" da sidebar quando ela abrir */
+  position: relative; 
+  z-index: 1; 
+  
+  display: block;
+  transition: all 0.3s ease;
+}
+
+/* Garante que qualquer tela ativa dentro dele também ocupe 100% */
+.tela-sistema.ativa {
+  width: 100% !important;
+  display: block;
+}
+
+/* Ajuste da Sidebar para ela ficar POR CIMA ou flutuante */
+#sidebar {
+  z-index: 1000; /* Garante que fica acima do conteúdo */
+  position: fixed; /* Fixa na esquerda */
+  height: 100vh;
+}}
+
+.nav-link.active {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: var(--accent-color) !important;
+  border-left: 4px solid var(--accent-color);
+}
+</style>

@@ -1,0 +1,97 @@
+<style>
+  /* Variáveis sincronizadas com sua tela de configurações */
+  :root {
+    --accent-color: #3b82f6; /* Valor padrão, será substituído pelo seu JS */
+    --accent-color-rgb: 59, 130, 246;
+  }
+
+  .financeiro-container {
+    padding: 2rem;
+    animation: fadeInProdutos 0.35s ease-in-out;
+  }
+
+  /* BOTÕES PERSONALIZADOS (Estilo Gendo/Produtos) */
+  .btn-config-primario {
+    background-color: var(--accent-color) !important;
+    color: white !important;
+    border: none !important;
+    height: 42px;
+    padding: 0 25px;
+    font-weight: 600;
+    border-radius: 10px;
+    transition: all 0.2s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+
+  .btn-config-primario:hover {
+    filter: brightness(0.9);
+    transform: translateY(-1px);
+  }
+
+  .btn-config-outline {
+    background-color: transparent !important;
+    border: 1px solid var(--accent-color) !important;
+    color: var(--accent-color) !important;
+    height: 42px;
+    padding: 0 20px;
+    font-weight: 600;
+    border-radius: 10px;
+    transition: all 0.2s;
+  }
+
+  .btn-config-outline:hover {
+    background-color: var(--accent-color) !important;
+    color: white !important;
+  }
+
+  /* CARDS DE RESUMO ESTILO PREMIUM */
+  .fin-card-custom {
+    background: #ffffff;
+    border-radius: 14px;
+    border: 1px solid #f1f5f9;
+    padding: 1.5rem;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.04);
+    transition: transform 0.2s;
+  }
+  .fin-card-custom:hover { transform: translateY(-3px); }
+
+  .icon-box {
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+  }
+
+  /* Cores dos Ícones */
+  .icon-receita { background: rgba(5, 150, 105, 0.1); color: #059669; }
+  .icon-despesa { background: rgba(220, 53, 69, 0.1); color: #dc3545; }
+  
+  /* O Saldo usa sua cor configurada dinamicamente */
+  .icon-saldo-config { 
+    background: rgba(var(--accent-color-rgb), 0.1) !important; 
+    color: var(--accent-color) !important; 
+  }
+  
+  .text-accent-config { color: var(--accent-color) !important; }
+
+  /* Ajuste da Tabela */
+  .card-financeiro-tabela {
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 6px 28px rgba(0,0,0,0.06);
+    border: 1px solid #f1f5f9;
+    overflow: hidden;
+  }
+
+  /* Estilos específicos para reduzir escalas do Financeiro */
+  .fin-table { font-size: 0.85rem; }
+  .fin-table thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; font-weight: 700; }
+  .fin-card-title { font-size: 0.65rem !important; text-transform: uppercase; font-weight: 800; letter-spacing: 0.3px; }
+  .fin-card-value { font-size: 0.95rem !important; }
+  .btn-sm-custom { padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 6px; }
+  .badge-status { font-size: 0.7rem; padding: 0.35em 0.65em; font-weight: 600; }
+
+</style>

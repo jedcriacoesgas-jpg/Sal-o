@@ -1,0 +1,71 @@
+<style>
+/* =========================================
+   MÓDULO CATEGORIAS — DESIGN PREMIUM
+========================================= */
+
+.container-categorias {
+  padding: 2rem;
+  animation: fadeInCategorias 0.35s ease-in-out;
+}
+
+@keyframes fadeInCategorias {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.header-secao-cat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.8rem;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.card-categorias {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 6px 28px rgba(0,0,0,0.06);
+  border: 1px solid #f1f5f9;
+}
+
+.input-busca-cat-wrapper {
+  position: relative;
+  width: 320px;
+}
+
+.input-busca-cat-wrapper i {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+}
+
+.input-busca-cat {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px 0 40px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  font-size: 0.9rem;
+}
+
+.table-categorias thead {
+  background-color: #f8fafc;
+  color: #64748b;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+/* Badge de contagem para saber quantos profissionais/serviços tem na categoria */
+.badge-count {
+  background-color: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+}
+</style>

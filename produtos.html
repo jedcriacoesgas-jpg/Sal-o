@@ -1,0 +1,308 @@
+<script>
+/**
+ * MÓDULO DE PRODUTOS - MR SALÃO
+ * Sincronizado com a estrutura de Clientes e Serviços
+ */
+
+// 1. CARREGAMENTO INICIAL
+document.addEventListener('DOMContentLoaded', function() {
+  console.log("Sistema de Produtos carregado.");
+  setTimeout(carregarProdutos, 500);
+});
+
+/* =========================================
+   FUNÇÃO: CARREGAR LISTA DE PRODUTOS
+   ========================================= */
+function carregarProdutos() {
+  const corpo = document.getElementById('corpoTabelaProdutos');
+  if (!corpo) return;
+
+  corpo.innerHTML = '<tr><td colspan="5" class="text-center p-4"><div class="spinner-border spinner-border-sm text-primary"></div> Atualizando estoque...</td></tr>';
+
+  google.script.run
+    .withSuccessHandler(function(produtos) {
+      let html = "";
+      if (!produtos || produtos.length === 0) {
+        html = '<tr><td colspan="5" class="text-center p-4 text-muted">Nenhum produto encontrado no catálogo.</td></tr>';
+      } else {
+        produtos.forEach(function(p) {
+          // Validação da Foto (Link ou Base64)
+          let temFoto = p.foto && (p.foto.includes("http") || p.foto.startsWith("data:image"));
+          
+          let fotoHtml = temFoto 
+            ? `<img src="${p.foto}" style="width:40px; height:40px; border-radius:10px; object-fit:cover; border: 1px solid #eee;">`
+            : `<div class="d-flex align-items-center justify-content-center bg-light" style="width:40px; height:40px; border-radius:10px;"><i class="bi bi-box-seam text-secondary"></i></div>`;
+
+          // Badge de Status Dinâmico
+          let statusClass = p.status === "Ativo" ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary";
+          let statusLabel = p.status === "Ativo" ? "ATIVO" : "INATIVO";
+
+          html += `
+            <tr>
+              <td class="ps-4 align-middle">
+                <div class="d-flex align-items-center gap-3">
+                  ${fotoHtml}
+                  <span class="fw-bold text-dark">${p.nome || 'Sem Nome'}</span>
+                </div>
+              </td>
+              <td class="align-middle">
+                <span class="badge-barcode"><i class="bi bi-upc-scan me-1"></i>${p.barcode || '---'}</span>
+              </td>
+              <td class="align-middle text-success fw-bold">
+                R$ ${parseFloat(p.preco || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2})}
+              </td>
+              <td class="text-center align-middle">
+                <span class="badge ${statusClass}" style="font-size: 0.7rem; padding: 5px 10px;">${statusLabel}</span>
+              </td>
+              <td class="text-center align-middle pe-4">
+                <div class="d-flex justify-content-center gap-2">
+                  <button class="btn btn-sm btn-light border" onclick="editarProduto('${p.id}')" title="Editar"><i class="bi bi-pencil text-primary"></i></button>
+                  <button class="btn btn-sm btn-light border" onclick="excluirProdutoBtn('${p.id}')" title="Excluir"><i class="bi bi-trash text-danger"></i></button>
+                </div>
+              </td>
+            </tr>`;
+        });
+      }
+      corpo.innerHTML = html;
+    })
+    .buscarProdutos();
+}
+
+/* =========================================
+   MODAL: NOVO, EDITAR E SALVAR (VERSÃO PRODUTOS)
+========================================= */
+
+/**
+ * Prepara o modal para um novo cadastro
+ */
+function prepararNovoProduto() {
+  const form = document.getElementById('formProduto');
+  if(form) form.reset(); 
+  
+  // Limpa os campos ocultos de controle
+  document.getElementById('idProd').value = "";
+  document.getElementById('prod_foto_url').value = "";
+  
+  // Reseta o preview para o ícone de câmera (estilo Profissionais)
+  const preview = document.getElementById('preview_prod_foto');
+  if (preview) {
+    preview.innerHTML = `<i class="bi bi-camera text-muted" style="font-size: 3.5rem;"></i>`;
+  }
+
+  document.getElementById('tituloModalProd').innerText = "Novo produto";
+  
+  // Abre o modal usando a instância do Bootstrap
+  const modalEl = document.getElementById('modalProduto');
+  if(modalEl) {
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+  }
+}
+
+/**
+ * Busca dados do produto e preenche o modal para edição
+ */
+function editarProduto(id) {
+  if(!id) return;
+  document.body.style.cursor = 'wait';
+
+  google.script.run
+    .withSuccessHandler(function(p) {
+      document.body.style.cursor = 'default';
+      if (!p) {
+        alert("Produto não encontrado.");
+        return;
+      }
+      
+      // Preenche os campos de texto
+      document.getElementById('idProd').value = p.id || "";
+      document.getElementById('prod_nome').value = p.nome || "";
+      
+      // Formata o preço para o padrão brasileiro no input
+      const precoFormatado = parseFloat(p.preco || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2});
+      document.getElementById('prod_preco').value = precoFormatado;
+      
+      document.getElementById('prod_barcode').value = p.barcode || "";
+      document.getElementById('prod_status').value = p.status || "Ativo";
+      
+      // Guarda a URL da foto atual no campo oculto
+      document.getElementById('prod_foto_url').value = p.foto || ""; 
+      
+      // Atualiza o preview da imagem
+      const preview = document.getElementById('preview_prod_foto');
+      if (preview) {
+        if (p.foto && p.foto !== "") {
+          preview.innerHTML = `<img src="${p.foto}" style="width:100%; height:100%; object-fit:cover;">`;
+        } else {
+          preview.innerHTML = `<i class="bi bi-camera text-muted" style="font-size: 3.5rem;"></i>`;
+        }
+      }
+
+      document.getElementById('tituloModalProd').innerText = "Editar produto";
+      
+      const modalEl = document.getElementById('modalProduto');
+      const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modal.show();
+    })
+    .withFailureHandler(function(err) {
+      document.body.style.cursor = 'default';
+      alert("Erro ao buscar produto: " + err);
+    })
+    .buscarProdutoPorId(id);
+}
+
+/**
+ * Função auxiliar para visualizar a foto selecionada no computador/celular
+ */
+function visualizarFotoProdJS(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const preview = document.getElementById('preview_prod_foto');
+      preview.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover;">`;
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+/**
+ * Remove a foto do preview e limpa os inputs de arquivo
+ */
+function removerFotoProdJS() {
+  document.getElementById('prod_foto_file').value = "";
+  document.getElementById('prod_foto_url').value = "";
+  document.getElementById('preview_prod_foto').innerHTML = `<i class="bi bi-camera text-muted" style="font-size: 3.5rem;"></i>`;
+}
+
+/* =========================================
+   FUNÇÃO: SALVAR (COM COMPRESSÃO DE IMAGEM)
+   ========================================= */
+document.getElementById('formProduto').addEventListener('submit', function(e) {
+  e.preventDefault(); 
+  
+  const btn = document.getElementById('btnSalvarProd');
+  const originalHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+  // AJUSTE DE IDs: Agora batendo com o front-profissionais
+  const dados = {
+    id:               document.getElementById('idProd').value || "",
+    nome:             document.getElementById('prod_nome').value || "",
+    // Tratamento de preço: Remove ponto de milhar e troca vírgula por ponto
+    preco:            document.getElementById('prod_preco').value.replace(/\./g, '').replace(',', '.'),
+    barcode:          document.getElementById('prod_barcode').value || "",
+    status:           document.getElementById('prod_status').value || "Ativo", // Novo campo
+    fotoUrlExistente: document.getElementById('prod_foto_url').value || ""    // ID corrigido
+  };
+
+  const fileInput = document.getElementById('prod_foto_file'); 
+  const arquivo = (fileInput && fileInput.files) ? fileInput.files[0] : null;
+
+  if (arquivo) {
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const img = new Image();
+      img.src = evt.target.result;
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 400;
+        const scale = MAX_WIDTH / img.width;
+        canvas.width = MAX_WIDTH;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        
+        // Qualidade 0.7 para não estourar o limite de células do Google Sheets
+        dados.fotoBase64Full = canvas.toDataURL('image/jpeg', 0.7);
+        enviarProdutoServidor(dados, btn, originalHtml);
+      };
+    };
+    reader.readAsDataURL(arquivo);
+  } else {
+    enviarProdutoServidor(dados, btn, originalHtml);
+  }
+});
+
+function enviarProdutoServidor(dados, btn, originalHtml) {
+  google.script.run
+    .withSuccessHandler(function(res) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+      
+      if (res && res.sucesso) {
+        // Fecha o modal corretamente
+        const modalEl = document.getElementById('modalProduto');
+        const modalInstance = bootstrap.Modal.getInstance(modalEl);
+        if(modalInstance) modalInstance.hide();
+        
+        carregarProdutos(); 
+        
+        // Feedback visual usando seu sistema UI
+        if(typeof UI !== 'undefined' && UI.sucesso) {
+          UI.sucesso(res.msg);
+        } else {
+          alert(res.msg);
+        }
+      } else {
+        const erroMsg = res ? res.msg : "Erro desconhecido";
+        if(typeof UI !== 'undefined' && UI.erro) UI.erro(erroMsg); else alert("Erro: " + erroMsg);
+      }
+    })
+    .withFailureHandler(function(err) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+      alert("Erro crítico no servidor: " + err);
+    })
+    .salvarProduto(dados); 
+}
+
+/* =========================================
+   FUNÇÃO: EXCLUIR PRODUTO
+========================================= */
+function excluirProdutoBtn(id) {
+  UI.confirmar(
+    "Deseja excluir este produto do catálogo definitivamente?",
+    function () {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res.sucesso) {
+            carregarProdutos();
+            UI.delete(res.msg);
+          } else {
+            UI.erro(res.msg);
+          }
+        })
+        .excluirProduto(id);
+    }
+  );
+}
+
+/* =========================================
+   FILTRAR PRODUTOS (NOME OU BARCODE)
+========================================= */
+function filtrarProdutos() {
+  const filtro = document.getElementById("buscaProd").value.toLowerCase().trim();
+  const tabela = document.getElementById("corpoTabelaProdutos");
+  const linhas = tabela.getElementsByTagName("tr");
+
+  for (let i = 0; i < linhas.length; i++) {
+    const textoNome = linhas[i].innerText.toLowerCase();
+    if (textoNome.indexOf(filtro) > -1) {
+      linhas[i].style.display = "";
+    } else {
+      linhas[i].style.display = "none";
+    }
+  }
+}
+
+// Máscara de Moeda (Igual a serviços)
+function mascaraMoeda(i) {
+  let v = i.value.replace(/\D/g,'');
+  v = (v/100).toFixed(2) + '';
+  v = v.replace(".", ",");
+  v = v.replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,");
+  v = v.replace(/(\d)(\d{3}),/g, "$1.$2,");
+  i.value = v;
+}
+</script>
