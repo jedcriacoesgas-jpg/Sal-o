@@ -150,14 +150,13 @@
   <?!= include('mensagemglobal'); ?>
 
   <!-- LOGIN -->
-  <div id="telaLogin">
-    <?!= include('login'); ?>
+  <div id="telaLogin" style="display: none;">
+  <?!= include('login'); ?>
   </div>
 
   <!-- SISTEMA -->
-  <div id="conteudoPrincipal">
-    <!-- MENU LATERAL -->
-    <?!= include('front-menu'); ?>
+  <div id="conteudoPrincipal" style="display: none;">
+  <?!= include('front-menu'); ?>
 
   <!-- CONTEÚDO PRINCIPAL -->
     <main id="conteudo-dinamico">
@@ -240,6 +239,7 @@
        INJEÇÃO DE DADOS GLOBAIS (ESSENCIAL PARA CONFIGURAÇÕES)
     ============================================================ */
     window.DADOS_GLOBAIS_CONFIG = <?!= JSON.stringify(configInicial) ?>;
+
 
     /* =========================
        TEMA GLOBAL

@@ -4,19 +4,55 @@
  * Ajustado para visualização correta da escala (GENDO Style)
  */
 
+// No topo do seu <script>
+let imgBase64Global = null; 
+
+// Dentro do seu DOMContentLoaded
+const modalProf = document.getElementById('modalProfissional');
+
+if (modalProf) {
+  // Escuta quando qualquer aba do modal é clicada
+  modalProf.addEventListener('shown.bs.tab', function (event) {
+    const tabId = event.target.id;
+
+    if (tabId === 'tab-escala') {
+      // Só executa se a função existir
+      if (typeof gerarEMarcarEscala === 'function') {
+        gerarEMarcarEscala();
+      }
+    }
+
+    if (tabId === 'tab-extrato') {
+      const nomeProf = document.getElementById('prof_nome').value;
+      if (typeof carregarExtratoProfissional === 'function' && nomeProf) {
+        carregarExtratoProfissional(nomeProf);
+      }
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
   console.log("Sistema de Profissionais carregado.");
   
-  // 1. Carrega assim que abre a página
+  // 1. CARREGAMENTO INICIAL DE DADOS
+  // Dá um tempo para o Google "acordar" antes de pedir os dados da planilha
   setTimeout(function(){
-    carregarProfissionais();
-    atualizarSelectCategorias(); 
+    if (typeof carregarProfissionais === 'function') carregarProfissionais();
+    if (typeof atualizarSelectCategorias === 'function') atualizarSelectCategorias(); 
   }, 500);
 
-  // 2. ATUALIZAÇÃO RÁPIDA (10 SEGUNDOS)
+  // 2. VINCULAR O SALVAMENTO
+  // Em vez de escrever o onsubmit aqui, chamamos a função que criamos antes
+  // que já sabe tratar imagem, escala e erros.
+  if (typeof inicializarSalvamentoProfissional === 'function') {
+    inicializarSalvamentoProfissional();
+  }
+
+  // 3. ATUALIZAÇÃO AUTOMÁTICA
+  // 30 segundos é perfeito para manter os dados novos sem pesar o sistema
   setInterval(function(){
-    carregarProfissionais();
-  }, 10000); // 10000ms = 10 segundos
+    if (typeof carregarProfissionais === 'function') carregarProfissionais();
+  }, 30000); 
 });
 
 /* =========================================
@@ -26,74 +62,68 @@ document.addEventListener('DOMContentLoaded', function() {
    FUNÇÃO: CARREGAR LISTA (VERSÃO PREMIUM - SEM PISCAR)
 ========================================= */
 function carregarProfissionais() {
-  const corpo = document.getElementById('corpoTabelaProfissionais');
+  var corpo = document.getElementById('corpoTabelaProfissionais');
   if (!corpo) return;
-
-  // REMOVIDO: corpo.innerHTML = '...Carregando...' 
-  // Mantemos os dados antigos na tela até que os novos cheguem do servidor.
 
   google.script.run
     .withSuccessHandler(function(lista) {
-      let html = "";
+      var html = "";
       if (!lista || lista.length === 0) {
         html = '<tr><td colspan="5" class="text-center p-4 text-muted">Nenhum profissional cadastrado.</td></tr>';
       } else {
-        // Geramos o timestamp uma única vez por carregamento
-        const t = Date.now();
-
         lista.forEach(function(p) {
-          let fotoUrl = p.foto || "";
-          let temFoto = fotoUrl && (fotoUrl.includes("http") || fotoUrl.startsWith("data:image"));
-          
-          let srcFinal = "";
-          if (temFoto) {
-            if (fotoUrl.startsWith("data:image")) {
-              srcFinal = fotoUrl; // Base64 não precisa de timestamp
-            } else {
-              // Limpa timestamp antigo e adiciona o novo para garantir atualização no PC
-              let urlLimpa = fotoUrl.split(/[?&]t=/)[0]; 
-              srcFinal = urlLimpa + (urlLimpa.includes("?") ? "&" : "?") + "t=" + t;
-            }
+        var fotoVal = p.foto || "";
+        var srcFinal = "https://placehold.co/140x140?text=Sem+Foto"; // Padrão
+        var temFoto = false;
+
+        if (fotoVal) {
+          temFoto = true;
+          if (fotoVal.indexOf("data:image") === 0) {
+            srcFinal = fotoVal;
+          } else if (fotoVal.indexOf("http") === 0) {
+            srcFinal = fotoVal;
+          } else {
+            // LINK CORRETO PARA FOTOS DO DRIVE (USANDO O ID)
+            srcFinal = "https://lh3.googleusercontent.com/u/0/d/" + fotoVal;
           }
+        }
 
-          let fotoHtml = temFoto 
-            ? `<img src="${srcFinal}" class="prof-avatar" style="width:32px; height:32px; border-radius:50%; object-fit:cover;">`
-            : `<i class="bi bi-person-circle fs-5 text-secondary"></i>`;
+          // Adicionamos um onerror extra para garantir que o console fique limpo
+          var fotoHtml = temFoto 
+            ? '<img src="' + srcFinal + '" class="prof-avatar" style="width:32px; height:32px; border-radius:50%; object-fit:cover;" onerror="this.src=\'https://placehold.co/32x32?text=!\'">'
+            : '<i class="bi bi-person-circle fs-5 text-secondary"></i>';
 
-          const coresBadge = {
+          var coresBadge = {
             'Agenda aberto': 'bg-success',
             'Pausa Almoço':  'bg-warning text-dark',
             'Folga':         'bg-primary',
             'Agenda Fechada': 'bg-danger'
           };
-          const classeStatus = coresBadge[p.status] || 'bg-secondary';
+          var classeStatus = coresBadge[p.status] || 'bg-secondary';
 
-          html += `
-            <tr>
-              <td class="ps-4 align-middle">
-                <div class="d-flex align-items-center gap-3">
-                  <div class="d-flex align-items-center justify-content-center" style="width:32px; height:32px;">${fotoHtml}</div>
-                  <span class="fw-bold text-dark">${p.nome || 'Sem Nome'}</span>
-                </div>
-              </td>
-              <td class="align-middle text-muted">${p.categoria || '-'}</td>
-              <td class="align-middle">${p.telefone || '-'}</td>
-              <td class="text-center align-middle">
-                <span class="status-badge ${classeStatus} text-white" style="font-size: 11px; padding: 5px 10px; border-radius: 20px;">
-                   ${p.status || 'Agenda aberto'}
-                </span>
-              </td>
-              <td class="text-center align-middle pe-4">
-                <div class="d-flex justify-content-center gap-2">
-                  <button class="btn-acao-prof" onclick="editarProfissional('${p.id}')"><i class="bi bi-pencil text-primary"></i></button>
-                  <button class="btn-acao-prof btn-delete-prof" onclick="excluirProfBtn('${p.id}')"><i class="bi bi-trash text-danger"></i></button>
-                </div>
-              </td>
-            </tr>`;
+          html += '<tr>' +
+            '<td class="ps-4 align-middle">' +
+              '<div class="d-flex align-items-center gap-3">' +
+                '<div class="d-flex align-items-center justify-content-center" style="width:32px; height:32px;">' + fotoHtml + '</div>' +
+                '<span class="fw-bold text-dark">' + (p.nome || "Sem Nome") + '</span>' +
+              '</div>' +
+            '</td>' +
+            '<td class="align-middle text-muted">' + (p.categoria || "-") + '</td>' +
+            '<td class="align-middle">' + (p.telefone || "-") + '</td>' +
+            '<td class="text-center align-middle">' +
+              '<span class="status-badge ' + classeStatus + ' text-white" style="font-size: 11px; padding: 5px 10px; border-radius: 20px;">' +
+                 (p.status || "Agenda aberto") +
+              '</span>' +
+            '</td>' +
+            '<td class="text-center align-middle pe-4">' +
+              '<div class="d-flex justify-content-center gap-2">' +
+                '<button type="button" class="btn-acao-prof" onclick="editarProfissional(\'' + p.id + '\')"><i class="bi bi-pencil text-primary"></i></button>' +
+                '<button type="button" class="btn-acao-prof btn-delete-prof" onclick="excluirProfBtn(\'' + p.id + '\')"><i class="bi bi-trash text-danger"></i></button>' +
+              '</div>' +
+            '</td>' +
+          '</tr>';
         });
       }
-      
-      // Atualiza o conteúdo de uma vez só sem o usuário perceber o "vazio"
       corpo.innerHTML = html;
     })
     .buscarProfissionais();
@@ -115,21 +145,56 @@ function atualizarSelectCategorias() {
    MODAL: NOVO E EDITAR
 ========================================= */
 function prepararNovoProfissional() {
+  // 1. Captura os elementos com segurança para evitar erros de "null"
   const form = document.getElementById('formProfissional');
-  if(form) form.reset();
-  
-  document.getElementById('idProf').value = "";
-  document.getElementById('prof_foto_url').value = "";
-  document.getElementById('prof_status').value = "Agenda aberto";
-  removerFotoProfJS();
-  
-  const tabDados = document.getElementById('tab-dados');
-  if (tabDados) bootstrap.Tab.getOrCreateInstance(tabDados).show();
+  const idProf = document.getElementById('idProf');
+  const fotoUrl = document.getElementById('prof_foto_url');
+  const status = document.getElementById('prof_status');
+  const titulo = document.getElementById('tituloModalProf');
+  const grid = document.getElementById('grid_escala_dias');
 
-  document.getElementById('tituloModalProf').innerText = "Novo profissional";
-  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalProfissional')).show();
-  
-  setTimeout(gerarGridEscala, 200);
+  // 2. Reseta o formulário e campos ocultos
+  if (form) form.reset();
+  if (idProf) idProf.value = "";
+  if (fotoUrl) fotoUrl.value = "";
+  if (status) status.value = "Agenda aberto";
+  if (titulo) titulo.innerText = "Novo profissional";
+
+  // 3. Limpa referências de imagem
+  if (typeof imgBase64Global !== 'undefined') imgBase64Global = null;
+  if (typeof removerFotoProfJS === 'function') {
+    removerFotoProfJS();
+  }
+
+  // 4. Limpa visualmente o grid de escala (evita "chuva de erros" de renderização)
+  if (grid) grid.innerHTML = '<div class="text-center p-3"><span class="spinner-border spinner-border-sm text-muted"></span></div>';
+
+  // 5. Garante que o modal abra na primeira aba (Dados Básicos)
+  const btnTabDados = document.getElementById('tab-dados');
+  if (btnTabDados) {
+    const firstTab = new bootstrap.Tab(btnTabDados);
+    firstTab.show();
+  }
+
+  // 6. Exibe o Modal
+  const modalElem = document.getElementById('modalProfissional');
+  if (modalElem) {
+    const modalBS = bootstrap.Modal.getOrCreateInstance(modalElem);
+    modalBS.show();
+  }
+
+  // 7. Carrega os seletores com um pequeno atraso para o Modal estar pronto
+  setTimeout(function() {
+    // Inicializa meses
+    if (typeof preencherSeletorMeses === 'function') {
+      preencherSeletorMeses();
+    }
+    
+    // Gera o grid vazio
+    if (typeof gerarGridEscala === 'function') {
+      gerarGridEscala();
+    }
+  }, 400); // 400ms é o tempo ideal para a animação do Bootstrap terminar
 }
 
 /* =========================================
@@ -139,17 +204,64 @@ function visualizarFotoProf(input) {
   if (input.files && input.files[0]) {
     const reader = new FileReader();
     reader.onload = (e) => {
-      document.getElementById('preview_prof_foto').innerHTML = 
-        `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;">`;
+      imgBase64Global = e.target.result;
+      const preview = document.getElementById('preview_prof_foto');
+      if(preview) {
+        preview.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;">`;
+      }
     };
     reader.readAsDataURL(input.files[0]);
   }
 }
 
 function removerFotoProfJS() {
-  document.getElementById('prof_foto_file').value = "";
-  document.getElementById('prof_foto_url').value = "";
-  document.getElementById('preview_prof_foto').innerHTML = `<i class="bi bi-person-bounding-box text-muted" style="font-size: 3.5rem;"></i>`;
+  // 1. Pega o ID da foto que está salvo no input oculto
+  const idFotoAntiga = document.getElementById('prof_foto_url').value;
+
+  // 2. Se existir um ID (ou seja, a foto já está no Drive)
+  if (idFotoAntiga && idFotoAntiga.length > 10 && !idFotoAntiga.includes("http")) {
+    
+    UI.confirmar("Deseja apagar a foto permanentemente do servidor?", function() {
+      // Chama a função no servidor para deletar
+      google.script.run
+        .withSuccessHandler(function() {
+          // Após deletar no Drive, limpa a tela
+          limparInterfaceFoto();
+          UI.sucesso("Foto removida do Drive!");
+        })
+        .withFailureHandler(function(err) {
+          UI.erro("Erro ao deletar do Drive: " + err);
+        })
+        .deletarArquivoDrive(idFotoAntiga);
+    });
+
+  } else {
+    // Se for apenas uma foto que você acabou de subir e ainda não salvou, 
+    // ou se não houver foto, apenas limpa a interface
+    limparInterfaceFoto();
+  }
+}
+
+// Função auxiliar para não repetir código de limpeza visual
+function limparInterfaceFoto() {
+  // 1. Limpeza da Foto (o que você já tinha)
+  imgBase64Global = null; 
+  if(document.getElementById('prof_foto_file')) document.getElementById('prof_foto_file').value = "";
+  if(document.getElementById('prof_foto_url')) document.getElementById('prof_foto_url').value = ""; 
+  
+  const preview = document.getElementById('preview_prof_foto');
+  if(preview) {
+    preview.innerHTML = `<i class="bi bi-person-bounding-box text-muted" style="font-size: 3.5rem;"></i>`;
+  }
+
+  // 2. LIMPEZA DO EXTRATO / SERVIÇOS (Adicionado agora)
+  const listaServicos = document.getElementById('lista_servicos_prof');
+  const resumoExtrato = document.getElementById('resumo_extrato');
+  const valorTotal = document.getElementById('valor_total_extrato');
+
+  if (listaServicos) listaServicos.innerHTML = ""; // Limpa as linhas da tabela
+  if (resumoExtrato) resumoExtrato.innerText = "0 serviços"; // Reseta o contador
+  if (valorTotal) valorTotal.innerText = "R$ 0,00"; // Reseta o valor acumulado
 }
 
 function mascaraTelefone(i) {
@@ -159,118 +271,138 @@ function mascaraTelefone(i) {
 }
 
 /* =========================================
-   SALVAMENTO E ESCALA (VERSÃO MULTI-MÊS)
+   SALVAMENTO E ESCALA (VERSÃO OTIMIZADA)
 ========================================= */
-document.getElementById('formProfissional').addEventListener('submit', function(e) {
-  e.preventDefault();
-  const btn = document.getElementById('btnSalvarProf');
-  const originalHtml = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+function inicializarSalvamentoProfissional() {
+  const formElement = document.getElementById('formProfissional');
+  
+  if (!formElement) {
+    setTimeout(inicializarSalvamentoProfissional, 500);
+    return;
+  }
 
-  const dados = {
-    id:        document.getElementById('idProf').value,
-    nome:      document.getElementById('prof_nome').value,
-    telefone:  document.getElementById('prof_telef').value,
-    categoria: document.getElementById('prof_categoria').value,
-    status:    document.getElementById('prof_status').value,
-    fotoVelha: document.getElementById('prof_foto_url').value,
-    // ADICIONE AS DUAS LINHAS ABAIXO:
-    escala:    document.getElementById('id_temp_escala_bruta').value,
-    pin:       document.getElementById('prof_pin') ? document.getElementById('prof_pin').value : ""
-};
-
-  const arquivo = document.getElementById('prof_foto_file').files[0];
-
-  // Função interna para finalizar o envio após tratar a imagem (se houver)
-  const finalizarSalvamento = () => {
-    // CAPTURA DA ESCALA MULTI-MÊS
-    const seletorMes = document.getElementById('seletor_mes_escala');
-    const inputEscalaBruta = document.getElementById('id_temp_escala_bruta');
+  formElement.onsubmit = function(e) {
+    e.preventDefault();
     
-    if (seletorMes && inputEscalaBruta) {
-      const mesChave = seletorMes.value; // ex: "2026-3"
-      
-      // 1. Pega os dias selecionados no grid atual (os verdes)
-      const diasSelecionados = [];
-      document.querySelectorAll('#grid_escala_dias .dia-check.selected').forEach(el => {
-        diasSelecionados.push(el.getAttribute('data-dia'));
-      });
+    const btn = document.getElementById('btnSalvarProf');
+    if (!btn) return;
 
-      // 2. Tenta carregar o JSON existente para não apagar outros meses
-      let escalaObj = {};
-      try {
-        const valorAtual = inputEscalaBruta.value.trim();
-        if (valorAtual.startsWith('{')) {
-          escalaObj = JSON.parse(valorAtual);
-        } else if (valorAtual !== "") {
-          // Se era uma string simples antiga, converte para o novo formato no mês atual
-          const hoje = new Date();
-          const chaveAtual = `${hoje.getFullYear()}-${hoje.getMonth() + 1}`;
-          escalaObj[chaveAtual] = valorAtual;
-        }
-      } catch (err) {
-        escalaObj = {};
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> SALVANDO...';
+
+    // 1. Captura o ID da foto atual (será a "velha" se uma nova for enviada)
+    const fotoUrlAtual = document.getElementById('prof_foto_url').value;
+
+    const dados = {
+      id:        document.getElementById('idProf').value,
+      nome:      document.getElementById('prof_nome').value,
+      telefone:  document.getElementById('prof_telef').value,
+      categoria: document.getElementById('prof_categoria').value,
+      status:    document.getElementById('prof_status').value,
+      fotoVelha: fotoUrlAtual, 
+      pin:       document.getElementById('prof_pin') ? document.getElementById('prof_pin').value : "",
+      fotoNova:  null 
+    };
+
+    const dispararSalvar = () => {
+      // Coleta da escala
+      const seletorMes = document.getElementById('seletor_mes_escala');
+      const inputEscalaBruta = document.getElementById('id_temp_escala_bruta');
+      
+      if (seletorMes && inputEscalaBruta) {
+        const mesChave = seletorMes.value;
+        const diasSelecionados = [];
+        document.querySelectorAll('#grid_escala_dias .dia-check.selected').forEach(el => {
+          diasSelecionados.push(el.getAttribute('data-dia'));
+        });
+
+        let escalaObj = {};
+        try {
+          const valorAtual = inputEscalaBruta.value.trim();
+          if (valorAtual.startsWith('{')) {
+            escalaObj = JSON.parse(valorAtual);
+          } else if (valorAtual !== "") {
+            const hoje = new Date();
+            const chaveAtual = hoje.getFullYear() + "-" + (hoje.getMonth() + 1);
+            escalaObj[chaveAtual] = valorAtual;
+          }
+        } catch (err) { escalaObj = {}; }
+
+        escalaObj[mesChave] = diasSelecionados.join(',');
+        dados.escala = JSON.stringify(escalaObj);
       }
 
-      // 3. Atualiza apenas o mês que está na tela
-      escalaObj[mesChave] = diasSelecionados.join(',');
-
-      // 4. Converte de volta para string para enviar ao servidor
-      dados.escala = JSON.stringify(escalaObj);
-    }
-
-    // ENVIO PARA O SERVIDOR (Google Apps Script)
-    google.script.run
+      // Chamada para o Google Script
+      google.script.run
         .withSuccessHandler(function(res) {
           btn.disabled = false;
           btn.innerHTML = originalHtml;
           
-          // 1. Fecha o modal de cadastro de profissional
-          const modalElement = document.getElementById('modalProfissional');
-          const instModal = bootstrap.Modal.getInstance(modalElement);
-          if (instModal) instModal.hide();
-          
-          // 2. Atualiza a lista de profissionais na tela
-          if (typeof carregarProfissionais === 'function') {
-            carregarProfissionais();
+          // Limpeza de segurança após sucesso
+          if(typeof imgBase64Global !== 'undefined') imgBase64Global = null;
+          const inputFile = document.getElementById('prof_foto_file');
+          if(inputFile) inputFile.value = "";
+
+          const modalElem = document.getElementById('modalProfissional');
+          if (modalElem) {
+            const modalBS = bootstrap.Modal.getOrCreateInstance(modalElem);
+            modalBS.hide();
           }
           
-          // 3. DISPARA O SEU MODAL PREMIUM DE SUCESSO
-          UI.sucesso("Profissional salvo com sucesso!");
+          if (typeof carregarProfissionais === 'function') carregarProfissionais();
+          
+          // Feedback visual
+          if (typeof UI !== 'undefined' && UI.sucesso) {
+            UI.sucesso("Profissional salvo e atualizado!");
+          } else {
+            alert("Salvo com sucesso!");
+          }
         })
         .withFailureHandler(function(err) {
           btn.disabled = false;
           btn.innerHTML = originalHtml;
-          
-          // DISPARA O SEU MODAL PREMIUM DE ERRO
-          UI.erro("Falha ao salvar: " + err);
+          alert("Erro ao salvar: " + err);
         })
-        .salvarProfissional(dados); // Certifique-se que o nome da função no .gs é este
-  };
-
-  // Trata a foto antes de finalizar
-  if (arquivo) {
-    const reader = new FileReader();
-    reader.onload = function(evt) {
-      const img = new Image();
-      img.src = evt.target.result;
-      img.onload = function() {
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 300;
-        const scale = MAX_WIDTH / img.width;
-        canvas.width = MAX_WIDTH; 
-        canvas.height = img.height * scale;
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        dados.fotoNova = canvas.toDataURL('image/jpeg', 0.7);
-        finalizarSalvamento();
-      };
+        .salvarProfissional(dados);
     };
-    reader.readAsDataURL(arquivo);
-  } else {
-    finalizarSalvamento();
-  }
-});
+
+    // 2. Processamento da Imagem (Redimensionamento para poupar espaço no Drive)
+    const inputFileElement = document.getElementById('prof_foto_file');
+    const arquivo = inputFileElement ? inputFileElement.files[0] : null;
+
+    if (arquivo) {
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 400; 
+          const scale = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH; 
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          
+          dados.fotoNova = canvas.toDataURL('image/jpeg', 0.8);
+          dispararSalvar();
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(arquivo);
+    } else {
+      // Se não tem arquivo novo no input, checa se tem algo na variável global (captura de câmera, etc)
+      if (typeof imgBase64Global !== 'undefined' && imgBase64Global) {
+        dados.fotoNova = imgBase64Global;
+      }
+      dispararSalvar();
+    }
+  };
+}
+
+inicializarSalvamentoProfissional();
+
+
 
 function prepararDadosEscala(dados, btn, originalHtml) {
   const hoje = new Date();
@@ -323,11 +455,20 @@ function enviarProfissional(dados, btn, originalHtml) {
 
 function excluirProfBtn(id) {
   UI.confirmar("Excluir definitivamente?", function() {
+    // 1. Localiza o profissional na memória para pegar o ID da foto
+    const prof = (typeof equipeGlobal !== 'undefined') 
+                 ? equipeGlobal.find(p => p.id.toString() === id.toString()) 
+                 : null;
+    
+    // 2. Extrai o ID da foto (apenas se for um ID de arquivo do Drive)
+    const idFotoParaDeletar = (prof && prof.foto && prof.foto.length > 10 && !prof.foto.includes("http")) 
+                              ? prof.foto : null;
+
     google.script.run.withSuccessHandler(res => {
       carregarProfissionais();
       if (typeof carregarFiltroProfissionais === "function") carregarFiltroProfissionais();
       UI.delete(res.msg);
-    }).excluirProfissional(id);
+    }).excluirProfissional(id, idFotoParaDeletar); // Passamos o ID da foto aqui
   });
 }
 
@@ -380,48 +521,46 @@ function editarProfissional(id) {
       document.getElementById('prof_telef').value = p.telefone;
       document.getElementById('prof_categoria').value = p.categoria;
       document.getElementById('prof_status').value = p.status || "Agenda aberto";
-      document.getElementById('prof_foto_url').value = p.foto || "";
+      document.getElementById('prof_foto_url').value = p.foto || ""; 
       
-      // AJUSTE AQUI: Usando 'p.pin' em vez de 'prof.pin'
       const campoPin = document.getElementById('prof_pin');
-      if (campoPin) {
-        campoPin.value = p.pin || "";
-      }
+      if (campoPin) { campoPin.value = p.pin || ""; }
       
-      // SALVA O JSON BRUTO em um campo oculto
       const inputEscalaBruta = document.getElementById('id_temp_escala_bruta');
       if (inputEscalaBruta) {
         inputEscalaBruta.value = (typeof p.escala === 'string') ? p.escala : JSON.stringify(p.escala || {});
       }
 
-      // 2. Tratamento da Foto
+      // 2. TRATAMENTO DA FOTO (VERSÃO LIMPA)
       const preview = document.getElementById('preview_prof_foto');
-      if (p.foto && (p.foto.includes("http") || p.foto.startsWith("data:image"))) {
-        preview.innerHTML = `<img src="${p.foto}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;">`;
+      let urlExibicao = "";
+
+      if (p.foto) {
+        if (p.foto.includes("http") || p.foto.startsWith("data:image")) {
+          urlExibicao = p.foto;
+        } else {
+          // Link otimizado para miniaturas do Google Drive
+          urlExibicao = "https://drive.google.com/thumbnail?sz=w400&id=" + p.foto;
+        }
+        
+        // Trocado via.placeholder por placehold.co para evitar ERR_CONNECTION_CLOSED
+        preview.innerHTML = `<img src="${urlExibicao}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;" 
+          onerror="this.onerror=null; this.src='https://placehold.co/140x140?text=Erro+na+Foto'">`;
       } else {
-        // Se não tiver foto, volta para o ícone padrão
         preview.innerHTML = `<i class="bi bi-person-bounding-box text-muted" style="font-size: 3.5rem;"></i>`;
       }
 
-      // 3. Inicializa o Combobox de Meses
       if (typeof preencherSeletorMeses === 'function') preencherSeletorMeses();
 
-      // 4. Resetar para a primeira aba (Dados Básicos)
       const tabPrimeira = document.getElementById('tab-dados');
-      if (tabPrimeira) {
-        bootstrap.Tab.getOrCreateInstance(tabPrimeira).show();
-      }
+      if (tabPrimeira) { bootstrap.Tab.getOrCreateInstance(tabPrimeira).show(); }
       
-      // 5. Gera o Grid e Marca os dias
       if (typeof gerarEMarcarEscala === 'function') gerarEMarcarEscala(); 
 
-      // 6. Mostrar o Modal
       document.getElementById('tituloModalProf').innerText = "Editar profissional";
       const modalElem = document.getElementById('modalProfissional');
-      const instModal = bootstrap.Modal.getOrCreateInstance(modalElem);
-      instModal.show();
+      bootstrap.Modal.getOrCreateInstance(modalElem).show();
 
-      // 7. Reforço de segurança para pintura da escala
       if (typeof marcarDiasNaEscala === 'function') {
         setTimeout(marcarDiasNaEscala, 400);
       }

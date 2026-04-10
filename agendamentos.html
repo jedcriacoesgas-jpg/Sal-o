@@ -1082,18 +1082,14 @@ function carregarFiltroProfissionais(dataIso) {
   const container = document.getElementById('listaFiltroProfissionais');
   if (!container) return;
 
-  // 1. Identifica a data escolhida
   const dataFinal = dataIso || document.getElementById('age_data')?.value || new Date().toISOString().split('T')[0];
   
-  // 2. Extrai detalhes da data para o filtro de escala
   const partes = dataFinal.split('-');
   const anoEscolhido = partes[0];
   const mesEscolhido = parseInt(partes[1], 10);
   const diaEscolhido = parseInt(partes[2], 10).toString();
   const mesChave = `${anoEscolhido}-${mesEscolhido}`;
 
-  // REMOVIDO: qualquer innerHTML de spinner para evitar o "piscar" ou carregamento visual
-  
   google.script.run
     .withSuccessHandler(function(equipe) {
       if (!equipe) return;
@@ -1102,30 +1098,22 @@ function carregarFiltroProfissionais(dataIso) {
       const filtrados = equipe.filter(p => {
         if (!p.escala) return false;
         try {
-          // Lógica de JSON para Escala
           if (typeof p.escala === 'string' && p.escala.trim().startsWith('{')) {
             const escalaObj = JSON.parse(p.escala);
             const diasDoMes = escalaObj[mesChave]; 
             if (!diasDoMes) return false;
-            const listaDias = String(diasDoMes).replace(/\s/g, '').split(',');
-            return listaDias.includes(diaEscolhido);
+            return String(diasDoMes).replace(/\s/g, '').split(',').includes(diaEscolhido);
           } 
           
-          // Lógica Legada (Mês atual)
           const hoje = new Date();
           if (mesChave === `${hoje.getFullYear()}-${hoje.getMonth() + 1}`) {
-            const listaDiasLegado = String(p.escala).replace(/\s/g, '').split(',');
-            return listaDiasLegado.includes(diaEscolhido);
+            return String(p.escala).replace(/\s/g, '').split(',').includes(diaEscolhido);
           }
-        } catch (e) {
-          console.error("Erro na escala:", p.nome, e);
-          return false;
-        }
+        } catch (e) { return false; }
         return false;
       });
 
       let html = '';
-      const t = Date.now(); // Cache Buster para fotos sempre novas
 
       if (filtrados.length > 0) {
         filtrados.forEach(p => {
@@ -1137,37 +1125,38 @@ function carregarFiltroProfissionais(dataIso) {
           };
           const corStatus = cores[p.status] || 'bg-secondary';
           
-          // Foto com tratamento de Cache (Celular vs PC)
-          let fotoHtml = '';
-          if (p.foto && p.foto.length > 10) {
-            let urlFoto = p.foto;
-            if (!urlFoto.startsWith("data:image")) {
-               let urlLimpa = urlFoto.split(/[?&]t=/)[0]; 
-               urlFoto = urlLimpa + (urlLimpa.includes("?") ? "&" : "?") + "t=" + t;
+          // --- TRATAMENTO DE FOTO OTIMIZADO ---
+          let urlFoto = "";
+          if (p.foto) {
+            if (p.foto.includes("http") || p.foto.startsWith("data:image")) {
+              urlFoto = p.foto;
+            } else {
+              // Thumbnail de 100px é perfeito para a lista lateral
+              urlFoto = "https://drive.google.com/thumbnail?sz=w100&id=" + p.foto;
             }
-            fotoHtml = `<img src="${urlFoto}" style="width:35px; height:35px; border-radius:50%; object-fit:cover; margin-right:8px;">`;
-          } else {
-            fotoHtml = `<div style="width:35px; height:35px; border-radius:50%; background:#6c757d; color:white; display:flex; align-items:center; justify-content:center; font-size:12px; margin-right:8px;">${p.nome.charAt(0)}</div>`;
           }
+
+          const fotoHtml = p.foto 
+            ? `<img src="${urlFoto}" style="width:35px; height:35px; border-radius:50%; object-fit:cover; margin-right:8px;" 
+                onerror="this.onerror=null; this.src='https://placehold.co/35x35?text=${(p.nome || 'P').charAt(0)}'">`
+            : `<div style="width:35px; height:35px; border-radius:50%; background:#e2e8f0; color:#64748b; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:bold; margin-right:8px;">${(p.nome || 'P').charAt(0).toUpperCase()}</div>`;
 
           html += `
             <div class="btn btn-sm btn-light w-100 text-start mb-2 border-0 shadow-sm d-flex align-items-center p-2" onclick="abrirStatusProfissional('${p.nome}')"> 
-              <div class="position-relative">
+              <div class="position-relative" style="width:35px; height:35px;">
                 ${fotoHtml}
-                <span class="position-absolute bottom-0 end-0 p-1 ${corStatus} border border-light rounded-circle" style="transform: translate(-20%, -20%);"></span>
+                <span class="position-absolute bottom-0 end-0 p-1 ${corStatus} border border-light rounded-circle" style="width:10px; height:10px;"></span>
               </div>
-              <div style="line-height: 1.2; margin-left: 8px;">
-                <span class="d-block fw-bold text-dark" style="font-size: 0.85rem;">${p.nome}</span>
+              <div style="line-height: 1.2; margin-left: 12px; overflow: hidden;">
+                <span class="d-block fw-bold text-dark" style="font-size: 0.85rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">${p.nome}</span>
                 <small class="text-muted" style="font-size: 0.7rem;">${p.status || 'Ativo'}</small>
               </div>
             </div>`;
         });
       }
       
-      // ATUALIZAÇÃO SILENCIOSA: Só troca o conteúdo quando o HTML está pronto
       container.innerHTML = html || `<div class="text-center p-3 small text-muted">Sem profissionais para o dia ${diaEscolhido}/${mesEscolhido}.</div>`;
 
-      // Dispara a carga da agenda
       if (typeof carregarAgendamentos === "function") {
           carregarAgendamentos(dataFinal);
       }
@@ -1209,11 +1198,30 @@ function abrirStatusProfissional(nome) {
   document.getElementById('status_select_input').value = prof.status || "Ativo";
 
   // Foto
+  // Foto (AJUSTADO PARA LINKS DO DRIVE E PLACEHOLDER)
   const containerPreview = document.getElementById('status_preview_foto');
-  if (prof.foto && prof.foto.length > 10) {
-    containerPreview.innerHTML = `<img src="${prof.foto}" style="width: 100%; height: 100%; object-fit: cover;">`;
+  
+  if (prof.foto) {
+    let urlFoto = "";
+    
+    // Verifica se já é um link ou base64, senão monta o link do Drive
+    if (prof.foto.includes("http") || prof.foto.startsWith("data:image")) {
+      urlFoto = prof.foto;
+    } else {
+      // Usamos sz=w200 porque este modal costuma ser pequeno
+      urlFoto = "https://drive.google.com/thumbnail?sz=w200&id=" + prof.foto;
+    }
+
+    containerPreview.innerHTML = `
+      <img src="${urlFoto}" 
+           style="width: 100%; height: 100%; object-fit: cover;" 
+           onerror="this.onerror=null; this.src='https://placehold.co/100x100?text=${prof.nome.charAt(0)}'">`;
   } else {
-    containerPreview.innerHTML = `<span class="fs-2 fw-bold text-muted">${prof.nome.charAt(0)}</span>`;
+    // Se não houver foto nenhuma, mostra a inicial do nome com um fundo elegante
+    containerPreview.innerHTML = `
+      <div class="d-flex align-items-center justify-content-center w-100 h-100 bg-light text-muted fw-bold fs-2">
+        ${(prof.nome || "P").charAt(0).toUpperCase()}
+      </div>`;
   }
 
   // Limpeza de segurança (Fim da tela escura)

@@ -1,0 +1,34 @@
+git config --global user.name "jedcriacoesgas-jpg"
+git config --global user.email "jedcriacoesgas@gmail.com"
+
+
+O Gemini disse
+Esse mesmo! O link está certinho. Agora é só colar os últimos comandos no terminal para concluir a subida dos arquivos.
+
+Siga estes 3 passos finais:
+
+1. Definir a ramificação principal
+Bash
+git branch -M main
+2. Conectar ao seu repositório
+Bash
+git remote add origin https://github.com/jedcriacoesgas-jpg/Sal-o.git
+3. Enviar os arquivos para o GitHub
+Bash
+git push -u origin main
+O que vai acontecer:
+O Git vai pedir para você se autenticar (vai abrir uma janelinha para você clicar em "Sign in with your browser").
+
+Depois de autorizado, ele vai listar o progresso de envio (escrevendo objetos).
+
+Quando terminar, você poderá atualizar a página do seu link no navegador e verá todos os seus arquivos .html e .js lá.
+
+Dica de ouro: No futuro, sempre que você fizer uma mudança no código e quiser salvar uma nova versão no GitHub, os comandos são apenas:
+
+git add .
+
+git commit -m "o que você mudou"
+
+git push
+
+Deu tudo certo no envio? Se o terminal mostrar uma mensagem com "main -> main", a missão foi cumprida!
